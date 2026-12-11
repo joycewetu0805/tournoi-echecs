@@ -1,15 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { getDb } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const supabase = createSupabaseServiceClient();
-  const { data: players } = await supabase
-    .from('users')
-    .select('id, email, elo, matches_played')
-    .order('elo', { ascending: false })
-    .limit(50);
-
-  return NextResponse.json({ players: players ?? [] });
+export function GET() {
+  const players = getDb()
+    .prepare('select id, display_name, country, elo, matches_played from users order by elo desc limit 100')
+    .all();
+  return NextResponse.json({ players });
 }

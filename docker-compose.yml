@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    # uniquement en local : le reverse proxy deja present sur le VPS (nginx/Caddy) redirige le domaine ici
+    ports:
+      - "127.0.0.1:3010:3000"
+    restart: unless-stopped
+
+  cron:
+    image: curlimages/curl:8.11.1
+    depends_on:
+      - app
+    env_file: .env
+    # toutes les 3 minutes : recupere les resultats des parties en cours sur chess.com / Lichess
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        while true; do
+          sleep 180
+          curl -fsS -X POST -H "x-cron-secret: $$CRON_SECRET" http://app:3000/api/cron/sync || true
+          echo
+        done
+    restart: unless-stopped

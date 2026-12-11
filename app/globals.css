@@ -10,42 +10,84 @@
   box-sizing: border-box;
 }
 
+html,
 body {
-  background: #0d0d0f;
-  color: #e7edf6;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+body {
+  background: #14110d;
+  color: #efe6d6;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), Georgia, serif;
   letter-spacing: 0.01em;
 }
 
 ::selection {
-  background: rgba(217, 192, 140, 0.25);
+  background: rgba(201, 169, 106, 0.3);
   color: #fff;
 }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #c9a96a;
+  outline-offset: 2px;
+}
+
+/* Damier tres discret : cases de 64px */
 .bg-chess {
-  background-image: linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background-color: #14110d;
+  background-image: repeating-conic-gradient(rgba(239, 230, 214, 0.02) 0% 25%, transparent 0% 50%);
+  background-size: 128px 128px;
 }
 
-.card {
-  @apply rounded-2xl border border-white/10 bg-panel shadow-card;
+/* iOS Safari : les champs date/heure ont une largeur intrinsèque qui déborde des cartes. */
+input[type='datetime-local'].input,
+input[type='date'].input,
+input[type='time'].input {
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+input[type='datetime-local']::-webkit-date-and-time-value {
+  text-align: left;
 }
 
-.glow {
-  box-shadow: 0 0 30px rgba(123, 226, 255, 0.18);
-}
+@layer components {
+  .card {
+    @apply min-w-0 rounded-2xl border border-gold/30 bg-panel shadow-card;
+  }
 
-.table-row {
-  @apply border-b border-white/5;
-}
+  .table-row {
+    @apply border-b border-gold/15;
+  }
 
-.button-primary {
-  @apply inline-flex items-center justify-center rounded-full bg-accent-400 px-5 py-2 text-base-900 font-medium transition hover:bg-accent-500;
-}
+  .input {
+    @apply block w-full min-w-0 max-w-full rounded-xl border border-gold/25 bg-base-900/70 min-h-11 px-4 py-3 text-base text-steel-100 placeholder:text-steel-700 transition focus:border-accent-400;
+  }
 
-.button-ghost {
-  @apply inline-flex items-center justify-center rounded-full border border-white/15 px-5 py-2 text-steel-100 transition hover:border-accent-400 hover:text-accent-400;
+  .button-primary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-full bg-accent-400 px-6 py-2 text-[15px] font-semibold text-base-900 transition hover:bg-accent-500 disabled:opacity-60;
+  }
+
+  .button-ghost {
+    @apply inline-flex min-h-11 items-center justify-center rounded-full border border-gold/40 px-6 py-2 text-[15px] text-steel-100 transition hover:border-accent-400 hover:text-accent-400;
+  }
+
+  .link {
+    @apply text-accent-400 underline decoration-gold/40 underline-offset-4 hover:decoration-accent-400;
+  }
+
+  .eyebrow {
+    @apply text-[13px] text-steel-500;
+  }
 }
 
 @media (max-width: 640px) {
@@ -53,4 +95,178 @@ body {
   .button-ghost {
     width: 100%;
   }
+}
+
+/* ---------- Echiquier du heros ---------- */
+.chessboard-scene {
+  position: relative;
+  width: min(100%, 520px);
+  margin-inline: auto;
+  perspective: 1400px;
+  padding: 6% 4% 10%;
+}
+
+.chessboard {
+  position: relative;
+  aspect-ratio: 1;
+  transform: rotateX(26deg);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  border-radius: 10px;
+  padding: 3.2%;
+  background: linear-gradient(145deg, #4a3322, #2c1d12);
+  border: 1px solid rgba(201, 169, 106, 0.55);
+  box-shadow: inset 0 0 0 2px rgba(20, 17, 13, 0.6), inset 0 0 0 3px rgba(201, 169, 106, 0.35);
+}
+
+.chessboard-shadow {
+  position: absolute;
+  left: 10%;
+  right: 6%;
+  bottom: 3%;
+  height: 14%;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  transform: translate(4%, 0);
+}
+
+.chessboard-pieces {
+  position: absolute;
+  inset: 3.2%;
+  container-type: inline-size;
+  transform-style: preserve-3d;
+}
+
+.chessboard-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+  outline: 1px solid rgba(201, 169, 106, 0.45);
+}
+
+.square-light {
+  background: linear-gradient(135deg, #dcc69e, #c7ab7b);
+}
+
+.square-dark {
+  background: linear-gradient(135deg, #7a5536, #5e3f26);
+}
+
+.chess-piece {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  /* decale de la bordure du plateau (padding 3.2%) */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-style: preserve-3d;
+}
+
+.chess-piece-glyph {
+  display: block;
+  font-family: 'DejaVu Serif', 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', serif;
+  font-size: 10.5cqw;
+  line-height: 1;
+  transform: rotateX(-26deg);
+  transform-origin: 50% 100%;
+  font-variant-emoji: text;
+  /* lumiere en haut a gauche -> ombre vers le bas a droite */
+  text-shadow: 2px 4px 0 rgba(20, 12, 6, 0.45);
+}
+
+.piece-white .chess-piece-glyph {
+  color: #f4ecdc;
+}
+
+.piece-black .chess-piece-glyph {
+  color: #2a1c11;
+  -webkit-text-stroke: 1px #c9a96a;
+}
+
+.piece-moving {
+  animation: knight-move 7s ease-in-out infinite;
+}
+
+/* g1 -> f3 : une colonne a gauche, deux rangees vers le haut */
+@keyframes knight-move {
+  0%,
+  30% {
+    transform: translate(0, 0);
+  }
+  42%,
+  78% {
+    transform: translate(-100%, -200%);
+  }
+  90%,
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece-moving {
+    animation: none;
+  }
+}
+
+/* ---------- Medailles (or / argent / bronze mats) ---------- */
+.medal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #1b1712;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.medal::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 18px;
+  height: 14px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #5e3f26 0 50%, #7a5536 50% 100%);
+  clip-path: polygon(0 0, 100% 0, 80% 100%, 20% 100%);
+}
+
+.medal-gold {
+  background: linear-gradient(145deg, #d8bd85, #b08d4f);
+}
+
+.medal-silver {
+  background: linear-gradient(145deg, #d6d2c8, #a39f95);
+}
+
+.medal-bronze {
+  background: linear-gradient(145deg, #c89a6c, #8f6643);
+}
+
+/* Pastilles de couleur (blancs / noirs) */
+.dot-white,
+.dot-black {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+
+.dot-white {
+  background: #efe6d6;
+}
+
+.dot-black {
+  background: #14110d;
+  box-shadow: inset 0 0 0 1.5px #b9ad97;
 }

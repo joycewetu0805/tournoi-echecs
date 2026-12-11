@@ -12,3 +12,8 @@ tsconfig.tsbuildinfo
 
 # misc
 .DS_Store
+PROMPT/
+
+# donnees locales
+data/
+backups/
