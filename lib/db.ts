@@ -14,6 +14,10 @@ create table if not exists users (
   country text,
   chesscom_username text,
   lichess_username text,
+  chesscom_rapid integer,
+  chesscom_blitz integer,
+  chesscom_bullet integer,
+  chesscom_updated_at text,
   role text not null default 'user' check (role in ('user', 'admin')),
   elo integer not null default 1200,
   matches_played integer not null default 0,
@@ -30,7 +34,7 @@ create table if not exists sessions (
 create table if not exists tournaments (
   id text primary key,
   name text not null,
-  platform text not null check (platform in ('chesscom', 'lichess')),
+  platform text not null default 'chesscom' check (platform in ('chesscom', 'lichess')),
   format text not null check (format in ('swiss', 'round_robin')),
   rounds integer not null,
   time_control text not null,
@@ -106,9 +110,23 @@ export function getDb(): Database.Database {
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   db.exec(SCHEMA);
+  migrate(db);
 
   globalForDb.__tournoiDb = db;
   return db;
+}
+
+/** Ajoute les colonnes apparues apres la premiere version (SQLite n'a pas "add column if not exists"). */
+function migrate(db: Database.Database) {
+  const columns = new Set((db.prepare('pragma table_info(users)').all() as { name: string }[]).map((c) => c.name));
+  for (const [name, type] of [
+    ['chesscom_rapid', 'integer'],
+    ['chesscom_blitz', 'integer'],
+    ['chesscom_bullet', 'integer'],
+    ['chesscom_updated_at', 'text']
+  ]) {
+    if (!columns.has(name)) db.exec(`alter table users add column ${name} ${type}`);
+  }
 }
 
 export function newId() {
@@ -127,6 +145,10 @@ export type UserRow = {
   country: string | null;
   chesscom_username: string | null;
   lichess_username: string | null;
+  chesscom_rapid: number | null;
+  chesscom_blitz: number | null;
+  chesscom_bullet: number | null;
+  chesscom_updated_at: string | null;
   role: 'user' | 'admin';
   elo: number;
   matches_played: number;

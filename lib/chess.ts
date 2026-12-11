@@ -51,6 +51,35 @@ export async function verifyUsername(platform: Platform, username: string): Prom
   return data.username ?? username;
 }
 
+export type ChesscomRatings = { rapid: number | null; blitz: number | null; bullet: number | null };
+
+type ChesscomStats = Record<string, { last?: { rating?: number } } | undefined>;
+
+/** Extrait l'Elo actuel rapide / blitz / bullet de la reponse /pub/player/{u}/stats. */
+export function parseChesscomStats(stats: ChesscomStats): ChesscomRatings {
+  const rating = (key: string) => {
+    const value = stats[key]?.last?.rating;
+    return typeof value === 'number' ? value : null;
+  };
+  return { rapid: rating('chess_rapid'), blitz: rating('chess_blitz'), bullet: rating('chess_bullet') };
+}
+
+/** Elo chess.com du joueur (null si chess.com ne repond pas). */
+export async function fetchChesscomRatings(username: string): Promise<ChesscomRatings | null> {
+  const res = await fetchJson(`https://api.chess.com/pub/player/${encodeURIComponent(normalizeUsername(username))}/stats`);
+  if (!res.ok) return null;
+  return parseChesscomStats((await res.json()) as ChesscomStats);
+}
+
+/** Categorie chess.com d'une cadence (temps estime = base + 40 x increment). */
+export function timeControlCategory(timeControl: string): 'bullet' | 'blitz' | 'rapid' {
+  const { limitSeconds, incrementSeconds } = parseTimeControl(timeControl);
+  const estimated = limitSeconds + 40 * incrementSeconds;
+  if (estimated < 180) return 'bullet';
+  if (estimated < 600) return 'blitz';
+  return 'rapid';
+}
+
 export function parseTimeControl(timeControl: string) {
   const match = /^(\d{1,3})\+(\d{1,2})$/.exec(timeControl.trim());
   if (!match) return { limitSeconds: 600, incrementSeconds: 5 };

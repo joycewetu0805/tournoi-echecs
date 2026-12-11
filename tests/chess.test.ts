@@ -71,3 +71,20 @@ test('elo : symetrique a K egal', () => {
   assert.equal(computeEloDelta(1200, 1200, 0, 40), -20);
   assert.equal(computeEloDelta(1200, 1200, 0.5, 20), 0);
 });
+
+test('parseChesscomStats lit les Elo rapide / blitz / bullet', async () => {
+  const { parseChesscomStats } = await import('../lib/chess.ts');
+  assert.deepEqual(
+    parseChesscomStats({ chess_rapid: { last: { rating: 1450 } }, chess_blitz: { last: { rating: 1302 } } }),
+    { rapid: 1450, blitz: 1302, bullet: null }
+  );
+});
+
+test('timeControlCategory suit les seuils chess.com', async () => {
+  const { timeControlCategory } = await import('../lib/chess.ts');
+  assert.equal(timeControlCategory('1+0'), 'bullet');
+  assert.equal(timeControlCategory('3+2'), 'blitz');
+  assert.equal(timeControlCategory('5+0'), 'blitz');
+  assert.equal(timeControlCategory('10+0'), 'rapid');
+  assert.equal(timeControlCategory('10+5'), 'rapid');
+});

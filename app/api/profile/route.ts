@@ -4,6 +4,7 @@ import { HttpError, requireUser } from '@/lib/auth';
 import { handle, rateLimit, readJson } from '@/lib/api';
 import { getDb } from '@/lib/db';
 import { verifyUsername, type Platform } from '@/lib/chess';
+import { refreshChesscomRatings } from '@/lib/ratings';
 
 const optionalUsername = z
   .string()
@@ -64,5 +65,9 @@ export const POST = handle(async (request: Request) => {
     lichess ?? null,
     user.id
   );
+  if (chesscom && chesscom !== user.chesscom_username) {
+    db.prepare('update users set chesscom_rapid = null, chesscom_blitz = null, chesscom_bullet = null, chesscom_updated_at = null where id = ?').run(user.id);
+    await refreshChesscomRatings(user.id);
+  }
   return NextResponse.json({ ok: true, chesscom_username: chesscom, lichess_username: lichess });
 });

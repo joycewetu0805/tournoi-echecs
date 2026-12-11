@@ -6,7 +6,7 @@ import { getDb, logAdminAction, newId } from '@/lib/db';
 
 const schema = z.object({
   name: z.string().trim().min(3, 'Nom : 3 caracteres minimum.').max(60),
-  platform: z.enum(['chesscom', 'lichess']),
+  platform: z.enum(['chesscom', 'lichess']).default('chesscom'),
   format: z.enum(['swiss', 'round_robin']),
   rounds: z.coerce.number().int().min(1).max(15).default(5),
   time_control: z.string().trim().regex(/^\d{1,3}\+\d{1,2}$/, 'Cadence au format minutes+increment, ex. 10+5.'),
