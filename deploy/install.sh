@@ -106,7 +106,7 @@ setup_nginx() {
 server {
     listen 80;
     listen [::]:80;
-    server_name $DOMAIN;
+    server_name $DOMAIN www.$DOMAIN;
     client_max_body_size 1m;
 
     location / {
@@ -124,7 +124,7 @@ EOF
   nginx -t
   systemctl reload nginx
   if ! dpkg -s python3-certbot-nginx >/dev/null 2>&1; then install_certbot python3-certbot-nginx; fi
-  certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$ADMIN_EMAIL" --redirect --keep-until-expiring
+  certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos -m "$ADMIN_EMAIL" --redirect --keep-until-expiring
 }
 
 setup_apache() {
@@ -135,6 +135,7 @@ setup_apache() {
     cat > "$conf" <<EOF
 <VirtualHost *:80>
     ServerName $DOMAIN
+    ServerAlias www.$DOMAIN
     ProxyPreserveHost On
     ProxyPass / http://127.0.0.1:$APP_PORT/
     ProxyPassReverse / http://127.0.0.1:$APP_PORT/
@@ -146,7 +147,7 @@ EOF
   apache2ctl configtest
   systemctl reload apache2
   if ! dpkg -s python3-certbot-apache >/dev/null 2>&1; then install_certbot python3-certbot-apache; fi
-  certbot --apache -d "$DOMAIN" --non-interactive --agree-tos -m "$ADMIN_EMAIL" --redirect --keep-until-expiring
+  certbot --apache -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos -m "$ADMIN_EMAIL" --redirect --keep-until-expiring
 }
 
 setup_caddy() {
@@ -157,7 +158,7 @@ setup_caddy() {
     cat >> "$file" <<EOF
 
 # tournoi-echecs
-$DOMAIN {
+$DOMAIN, www.$DOMAIN {
     encode gzip
     reverse_proxy 127.0.0.1:$APP_PORT {
         header_up X-Forwarded-For {remote_host}
