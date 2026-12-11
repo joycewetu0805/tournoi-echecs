@@ -109,3 +109,21 @@ Ils sont désactivés tant que `SMTP_HOST` est vide. Pour les activer :
 - **Lichess** : le site **crée la partie automatiquement** (un défi réservé aux deux joueurs). Chacun n'a plus qu'à cliquer sur le lien, et le résultat remonte tout seul. Si le défi a expiré, l'admin peut en recréer un.
 - **Chine** : chess.com y est bloqué. L'accès à Lichess y est incertain. Les joueurs en Chine auront probablement besoin d'un VPN, à tester avec eux avant le tournoi. Le site lui-même n'utilise aucun service tiers, il est donc joignable tant que le VPS l'est.
 - En cas de souci (partie jouée ailleurs, déconnexion…), l'admin peut toujours saisir ou corriger un résultat à la main. L'ELO est recalculé.
+
+## Mise à jour automatique (optionnel)
+
+Une fois le site installé, une seule commande suffit pour que le serveur se mette à jour tout seul
+dès qu'un nouveau commit arrive sur la branche suivie :
+
+```bash
+cd /opt/tournoi-echecs && git pull && sudo bash deploy/autodeploy.sh --install
+```
+
+- Toutes les 5 minutes, un minuteur systemd (`tournoi-autodeploy.timer`) compare le code local à GitHub.
+  S'il y a du nouveau, il fait `docker compose up -d --build`. Sinon, il ne fait rien.
+- Si la reconstruction échoue, il revient à la version précédente et ne retente pas ce commit.
+- `.env` et la base SQLite ne sont jamais touchés.
+- Journal : `sudo bash deploy/autodeploy.sh --status` (ou `/var/log/tournoi-autodeploy.log`).
+- Désactiver : `sudo bash deploy/autodeploy.sh --uninstall`.
+
+Attention : tout ce qui est poussé sur la branche part en ligne sans validation manuelle.
