@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { getDb, type MatchRow, type TournamentRow } from './db';
+import { siteUrl } from './site';
 
 // Emails de notification. Desactives tant que SMTP_HOST n'est pas renseigne.
 // N'importe quel fournisseur SMTP convient (Brevo, Resend, Hostinger Mail...).
@@ -20,10 +21,6 @@ function getTransporter() {
   return transporter;
 }
 
-function siteUrl(path = '') {
-  const base = process.env.SITE_URL ?? (process.env.DOMAIN ? `https://${process.env.DOMAIN}` : 'http://localhost:3000');
-  return `${base.replace(/\/$/, '')}${path}`;
-}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

@@ -1,18 +1,36 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Inter, Playfair_Display } from 'next/font/google';
 import { getCurrentUser } from '@/lib/auth';
 import { LogoutButton } from '@/components/actions/LogoutButton';
 import { MobileMenu } from '@/components/MobileMenu';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, siteUrl } from '@/lib/site';
 import './globals.css';
 
 const sans = Inter({ subsets: ['latin'], variable: '--font-sans' });
 const display = Playfair_Display({ subsets: ['latin'], variable: '--font-display', weight: ['500', '600', '700'] });
 
-export const metadata: Metadata = {
-  title: 'Tournoi Chess',
-  description: "Tournoi d'échecs en ligne entre amis : inscription, appariements et résultats chess.com automatiques."
-};
+// Lu à chaque requête : l'adresse publique vient de DOMAIN / SITE_URL dans .env.
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+    description: SITE_DESCRIPTION,
+    applicationName: SITE_NAME,
+    openGraph: {
+      type: 'website',
+      locale: 'fr_FR',
+      siteName: SITE_NAME,
+      title: SITE_TITLE,
+      description: SITE_DESCRIPTION,
+      url: '/'
+    },
+    twitter: { card: 'summary_large_image', title: SITE_TITLE, description: SITE_DESCRIPTION },
+    appleWebApp: { title: SITE_NAME, statusBarStyle: 'black-translucent' }
+  };
+}
+
+export const viewport: Viewport = { themeColor: '#14110D' };
 
 export const dynamic = 'force-dynamic';
 

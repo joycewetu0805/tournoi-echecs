@@ -13,8 +13,32 @@ import { getDb } from '@/lib/db';
 import { profileLink, timeControlCategory } from '@/lib/chess';
 import { getMatches, getParticipants, getStandings, getTournament, platformUsername } from '@/lib/tournament';
 import { formatTimeControl } from '@/lib/timeControls';
+import type { Metadata } from 'next';
+import { OG_IMAGE } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
+
+// Aperçu du lien quand on partage la page d'un tournoi (WhatsApp, iMessage…).
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const tournament = getTournament(id);
+  if (!tournament) return { title: 'Tournoi introuvable' };
+  const players = getParticipants(id).length;
+  const start = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(tournament.start_at));
+  const description = [
+    STATUS_LABEL[tournament.status],
+    `${FORMAT_LABEL[tournament.format]} · ${formatTimeControl(tournament.time_control)} sur chess.com`,
+    `${players} joueur${players > 1 ? 's' : ''} inscrit${players > 1 ? 's' : ''}`,
+    `début le ${start} UTC`
+  ].join(' · ');
+  return {
+    title: tournament.name,
+    description,
+    // Une page qui définit openGraph perd l'image du site : on la remet explicitement.
+    openGraph: { title: `${tournament.name} · Tournoi Chess`, description, url: `/tournament/${id}`, images: [OG_IMAGE] },
+    twitter: { card: 'summary_large_image', title: `${tournament.name} · Tournoi Chess`, description, images: [OG_IMAGE] }
+  };
+}
 
 export default async function TournamentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
