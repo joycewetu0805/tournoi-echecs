@@ -64,7 +64,7 @@ export function parseChesscomStats(stats: ChesscomStats): ChesscomRatings {
   return { rapid: rating('chess_rapid'), blitz: rating('chess_blitz'), bullet: rating('chess_bullet') };
 }
 
-/** Elo chess.com du joueur (null si chess.com ne repond pas). */
+/** Elo chess.com du joueur (null si chess.com ne répond pas). */
 export async function fetchChesscomRatings(username: string): Promise<ChesscomRatings | null> {
   const res = await fetchJson(`https://api.chess.com/pub/player/${encodeURIComponent(normalizeUsername(username))}/stats`);
   if (!res.ok) return null;

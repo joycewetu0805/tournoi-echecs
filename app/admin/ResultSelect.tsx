@@ -4,16 +4,16 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 const OPTIONS = [
-  { value: '', label: 'Saisir un resultat...' },
-  { value: '1-0', label: '1-0 (blancs gagnent)' },
-  { value: '0-1', label: '0-1 (noirs gagnent)' },
+  { value: '', label: 'Saisir un résultat…' },
+  { value: '1-0', label: '1-0 (le 1er joueur gagne)' },
+  { value: '0-1', label: '0-1 (le 2e joueur gagne)' },
   { value: 'draw', label: '½-½ (nulle)' },
-  { value: 'forfeit1', label: 'Forfait des noirs' },
-  { value: 'forfeit2', label: 'Forfait des blancs' },
-  { value: 'reset', label: 'Remettre a jouer' }
+  { value: 'forfeit1', label: 'Forfait du 2e joueur' },
+  { value: 'forfeit2', label: 'Forfait du 1er joueur' },
+  { value: 'reset', label: 'Remettre à jouer' }
 ];
 
-export function ResultSelect({ matchId, player1Id, player2Id }: { matchId: string; player1Id: string; player2Id: string }) {
+export function ResultSelect({ matchId }: { matchId: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -27,7 +27,7 @@ export function ResultSelect({ matchId, player1Id, player2Id }: { matchId: strin
     const response = await fetch(`/api/admin/matches/${matchId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'result', result, player1_id: player1Id, player2_id: player2Id })
+      body: JSON.stringify({ action: 'result', result })
     }).catch(() => null);
     const data = response ? await response.json().catch(() => ({})) : {};
     setLoading(false);
@@ -44,7 +44,7 @@ export function ResultSelect({ matchId, player1Id, player2Id }: { matchId: strin
         disabled={loading}
         onChange={onChange}
         defaultValue=""
-        className="rounded-xl border border-white/10 bg-base-800 px-3 py-2 text-xs"
+        className="rounded-xl border border-gold/25 bg-base-900/70 px-3 py-2 text-[13px] text-steel-100"
       >
         {OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
@@ -52,7 +52,7 @@ export function ResultSelect({ matchId, player1Id, player2Id }: { matchId: strin
           </option>
         ))}
       </select>
-      {error && <span className="text-xs text-red-400">{error}</span>}
+      {error && <span className="text-[13px] text-loss">{error}</span>}
     </span>
   );
 }

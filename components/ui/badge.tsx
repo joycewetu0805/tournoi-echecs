@@ -1,11 +1,12 @@
 import { clsx } from 'clsx';
 import type { HTMLAttributes } from 'react';
 
+/** Etiquette discrete, en casse normale. */
 export function Badge({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
       className={clsx(
-        'inline-flex items-center rounded-full border border-white/10 bg-base-800 px-3 py-1 text-xs uppercase tracking-widest text-steel-300',
+        'inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-base-900/60 px-3 py-1 text-[13px] text-steel-300',
         className
       )}
       {...props}

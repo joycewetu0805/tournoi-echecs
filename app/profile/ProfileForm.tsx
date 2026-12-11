@@ -6,8 +6,6 @@ import { Button } from '@/components/ui/button';
 
 type Values = { display_name: string; country: string; chesscom_username: string; lichess_username: string };
 
-const inputClass = 'rounded-xl border border-white/10 bg-base-800 px-4 py-3 text-sm';
-
 export function ProfileForm({ initial }: { initial: Values }) {
   const router = useRouter();
   const [values, setValues] = useState(initial);
@@ -37,7 +35,7 @@ export function ProfileForm({ initial }: { initial: Values }) {
         chesscom_username: data.chesscom_username ?? '',
         lichess_username: data.lichess_username ?? ''
       }));
-      setMessage({ text: 'Profil enregistre, pseudos verifies.', error: false });
+      setMessage({ text: 'Profil enregistré.', error: false });
       router.refresh();
     } catch {
       setMessage({ text: 'Connexion impossible.', error: true });
@@ -47,27 +45,45 @@ export function ProfileForm({ initial }: { initial: Values }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
-      <label className="grid gap-2 text-sm text-steel-300">
-        Nom affiche
-        <input required minLength={2} maxLength={40} className={inputClass} value={values.display_name} onChange={set('display_name')} />
-      </label>
-      <label className="grid gap-2 text-sm text-steel-300">
-        Pays (optionnel)
-        <input maxLength={40} className={inputClass} placeholder="Canada, Etats-Unis, Chine..." value={values.country} onChange={set('country')} />
-      </label>
-      <label className="grid gap-2 text-sm text-steel-300">
+    <form onSubmit={onSubmit} className="grid gap-5">
+      <label className="grid gap-1.5 text-sm text-steel-300">
         Pseudo chess.com
-        <input maxLength={30} className={inputClass} placeholder="ex. MagnusCarlsen" value={values.chesscom_username} onChange={set('chesscom_username')} />
+        <input
+          maxLength={30}
+          className="input"
+          placeholder="ex. MagnusCarlsen"
+          value={values.chesscom_username}
+          onChange={set('chesscom_username')}
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <span className="text-[13px] text-steel-500">Celui que tu utilises sur chess.com.</span>
       </label>
-      <label className="grid gap-2 text-sm text-steel-300">
-        Pseudo Lichess
-        <input maxLength={30} className={inputClass} placeholder="ex. DrNykterstein" value={values.lichess_username} onChange={set('lichess_username')} />
+      <label className="grid gap-1.5 text-sm text-steel-300">
+        Nom affiché
+        <input required minLength={2} maxLength={40} className="input" value={values.display_name} onChange={set('display_name')} />
       </label>
-      <Button type="submit" disabled={loading}>
-        {loading ? 'Verification...' : 'Enregistrer'}
+      <label className="grid gap-1.5 text-sm text-steel-300">
+        Pays <span className="text-[13px] text-steel-500">(optionnel)</span>
+        <input maxLength={40} className="input" placeholder="Canada, États-Unis, Chine, RDC…" value={values.country} onChange={set('country')} />
+      </label>
+      <details className="rounded-xl border border-gold/15 px-4 py-3 text-sm text-steel-500" open={Boolean(initial.lichess_username)}>
+        <summary className="cursor-pointer select-none hover:text-accent-400">Lichess (optionnel)</summary>
+        <input
+          maxLength={30}
+          className="input mt-3 w-full"
+          placeholder="Pseudo Lichess"
+          value={values.lichess_username}
+          onChange={set('lichess_username')}
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <p className="mt-2 text-[13px]">Seulement si l&apos;organisateur crée un tournoi sur Lichess.</p>
+      </details>
+      <Button type="submit" disabled={loading} className="py-3">
+        {loading ? 'Vérification…' : 'Enregistrer'}
       </Button>
-      {message && <p className={message.error ? 'text-sm text-red-400' : 'text-sm text-accent-400'}>{message.text}</p>}
+      {message && <p className={message.error ? 'text-sm text-loss' : 'text-sm text-accent-400'}>{message.text}</p>}
     </form>
   );
 }

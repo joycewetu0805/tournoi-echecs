@@ -105,6 +105,6 @@ export async function requireUser() {
 
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== 'admin') throw new HttpError(403, 'Reserve aux administrateurs.');
+  if (user.role !== 'admin') throw new HttpError(403, 'Réservé aux administrateurs.');
   return user;
 }

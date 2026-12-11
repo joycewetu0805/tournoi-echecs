@@ -15,7 +15,7 @@ const optionalUsername = z
   .optional();
 
 const schema = z.object({
-  display_name: z.string().trim().min(2, 'Nom : 2 caracteres minimum.').max(40),
+  display_name: z.string().trim().min(2, 'Nom : 2 caractères minimum.').max(40),
   country: z.string().trim().max(40).optional().transform((value) => value || null),
   chesscom_username: optionalUsername,
   lichess_username: optionalUsername
@@ -27,7 +27,7 @@ async function check(platform: Platform, username: string | null | undefined, la
   try {
     official = await verifyUsername(platform, username);
   } catch {
-    throw new HttpError(502, `${label} ne repond pas, reessaie dans un instant.`);
+    throw new HttpError(502, `${label} ne répond pas, réessaie dans un instant.`);
   }
   if (!official) throw new HttpError(400, `Le pseudo "${username}" n'existe pas sur ${label}.`);
   return official;
@@ -55,7 +55,7 @@ export const POST = handle(async (request: Request) => {
   ] as const) {
     if (!value) continue;
     const taken = db.prepare(`select 1 from users where lower(${column}) = lower(?) and id != ?`).get(value, user.id);
-    if (taken) throw new HttpError(409, `Le pseudo ${value} est deja relie a un autre joueur.`);
+    if (taken) throw new HttpError(409, `Le pseudo ${value} est déjà relié à un autre joueur.`);
   }
 
   db.prepare('update users set display_name = ?, country = ?, chesscom_username = ?, lichess_username = ? where id = ?').run(

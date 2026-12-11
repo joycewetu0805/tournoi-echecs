@@ -1,54 +1,40 @@
 import type { Config } from 'tailwindcss';
 
+// Theme « plateau d'echecs » : ebene, bois sombre, or mat, ivoire.
 export default {
-  content: [
-    './app/**/*.{ts,tsx}',
-    './components/**/*.{ts,tsx}'
-  ],
+  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         base: {
-          900: '#0D0D0F',
-          850: '#11131A',
-          800: '#141824',
-          700: '#1B2233'
+          900: '#14110D',
+          850: '#1B1712',
+          800: '#221D16',
+          700: '#2C251C'
         },
         steel: {
-          100: '#E7EDF6',
-          300: '#C3CBD8',
-          500: '#8A93A4',
-          700: '#4B5363'
+          100: '#EFE6D6', // ivoire
+          300: '#D6CAB4',
+          500: '#B9AD97', // sable
+          700: '#8C806B'
         },
         accent: {
-          400: '#D9C08C',
-          500: '#C9A96A'
+          400: '#C9A96A', // or mat
+          500: '#D8BD85'
         },
-        neon: {
-          400: '#7BE2FF'
-        }
+        gold: '#B8975A',
+        win: '#9DBF8A',
+        loss: '#D08C7A'
+      },
+      fontFamily: {
+        display: ['var(--font-display)', 'Georgia', 'serif'],
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif']
       },
       boxShadow: {
-        glow: '0 0 24px rgba(123, 226, 255, 0.15)',
-        card: '0 24px 80px rgba(0, 0, 0, 0.45)'
+        card: '0 18px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(216, 189, 133, 0.06)'
       },
       backgroundImage: {
-        grid: 'linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(180deg, rgba(255,255,255,0.04) 1px, transparent 1px)',
-        panel: 'radial-gradient(circle at top, rgba(123,226,255,0.12), transparent 45%), linear-gradient(135deg, rgba(20,24,36,0.9), rgba(13,13,15,0.95))'
-      },
-      animation: {
-        floatSlow: 'floatSlow 12s ease-in-out infinite',
-        fadeUp: 'fadeUp 1s ease-out forwards'
-      },
-      keyframes: {
-        floatSlow: {
-          '0%, 100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-10px)' }
-        },
-        fadeUp: {
-          '0%': { opacity: '0', transform: 'translateY(20px)' },
-          '100%': { opacity: '1', transform: 'translateY(0px)' }
-        }
+        panel: 'linear-gradient(180deg, rgba(44, 37, 28, 0.92), rgba(27, 23, 18, 0.96))'
       }
     }
   },

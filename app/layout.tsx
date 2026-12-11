@@ -1,18 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Space_Grotesk } from 'next/font/google';
+import { Inter, Playfair_Display } from 'next/font/google';
 import { getCurrentUser } from '@/lib/auth';
 import { LogoutButton } from '@/components/actions/LogoutButton';
 import './globals.css';
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
-  variable: '--font-space-grotesk'
-});
+const sans = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const display = Playfair_Display({ subsets: ['latin'], variable: '--font-display', weight: ['500', '600', '700'] });
 
 export const metadata: Metadata = {
-  title: "Tournoi d'echecs entre amis",
-  description: 'Inscription, appariements et resultats automatiques via chess.com et Lichess.'
+  title: 'Tournoi Chess',
+  description: "Tournoi d'échecs en ligne entre amis : inscription, appariements et résultats chess.com automatiques."
 };
 
 export const dynamic = 'force-dynamic';
@@ -27,26 +25,29 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   ];
 
   return (
-    <html lang="fr" className="dark">
-      <body className={`${spaceGrotesk.variable} bg-base-900 text-steel-100`}>
-        <header className="border-b border-white/10 bg-base-900/80 backdrop-blur">
-          <nav className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 md:px-12">
-            <Link href="/" className="text-sm font-semibold uppercase tracking-widest text-accent-400">
-              ♞ Tournoi entre amis
+    <html lang="fr" className={`${sans.variable} ${display.variable}`}>
+      <body className="min-h-screen bg-base-900 text-steel-100 antialiased">
+        <header className="sticky top-0 z-20 border-b border-gold/25 bg-base-900/90 backdrop-blur">
+          <nav className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 md:px-10">
+            <Link href="/" className="flex items-center gap-2.5">
+              <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full border border-gold/50 text-xl text-accent-400">
+                ♞
+              </span>
+              <span className="font-display text-xl font-semibold tracking-wide text-accent-400">Tournoi Chess</span>
             </Link>
-            <div className="flex flex-wrap items-center gap-4 text-sm">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
               {links.map((link) => (
-                <Link key={link.href} href={link.href} className="text-steel-300 hover:text-accent-400">
+                <Link key={link.href} href={link.href} className="text-steel-300 transition hover:text-accent-400">
                   {link.label}
                 </Link>
               ))}
               {user ? (
-                <>
+                <span className="flex items-center gap-3 border-l border-gold/25 pl-5">
                   <span className="text-steel-500">{user.display_name}</span>
                   <LogoutButton />
-                </>
+                </span>
               ) : (
-                <Link href="/login" className="button-primary !w-auto px-4 py-1.5">
+                <Link href="/login" className="button-primary !w-auto !px-4 !py-1.5">
                   Connexion
                 </Link>
               )}
@@ -54,6 +55,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </nav>
         </header>
         {children}
+        <footer className="border-t border-gold/15">
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:justify-between md:px-10">
+            <div>
+              <p className="font-display text-lg text-steel-100">Tournoi Chess</p>
+              <p className="mt-1 text-[15px] text-steel-500">Résultats et Elo synchronisés automatiquement avec chess.com.</p>
+            </div>
+            <nav aria-label="Pied de page" className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-steel-300">
+              <Link href="/" className="inline-flex min-h-11 items-center hover:text-accent-400">Tournois</Link>
+              <Link href="/leaderboard" className="inline-flex min-h-11 items-center hover:text-accent-400">Classement</Link>
+              <Link href="/login?mode=signup" className="inline-flex min-h-11 items-center hover:text-accent-400">Créer un compte</Link>
+            </nav>
+          </div>
+        </footer>
       </body>
     </html>
   );

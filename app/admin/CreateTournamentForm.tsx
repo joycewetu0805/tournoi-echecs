@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 
-const inputClass = 'rounded-xl border border-white/10 bg-base-800 px-4 py-3 text-sm';
+const inputClass = 'input';
 
 export function CreateTournamentForm() {
   const router = useRouter();
@@ -18,7 +18,7 @@ export function CreateTournamentForm() {
     const form = new FormData(formElement);
     const local = String(form.get('start_at') ?? '');
     if (!local) {
-      setMessage({ text: 'Choisis une date de debut.', error: true });
+      setMessage({ text: 'Choisis une date de début.', error: true });
       return;
     }
     setLoading(true);
@@ -43,7 +43,7 @@ export function CreateTournamentForm() {
         return;
       }
       formElement.reset();
-      setMessage({ text: 'Tournoi cree. Les inscriptions sont ouvertes.', error: false });
+      setMessage({ text: 'Tournoi créé. Les inscriptions sont ouvertes.', error: false });
       router.refresh();
     } catch {
       setMessage({ text: 'Connexion impossible.', error: true });
@@ -54,43 +54,43 @@ export function CreateTournamentForm() {
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
-      <label className="grid gap-2 text-sm text-steel-300 md:col-span-2">
+      <label className="grid min-w-0 gap-1.5 text-sm text-steel-300 md:col-span-2">
         Nom
         <input name="name" required minLength={3} maxLength={60} className={inputClass} placeholder="Open international des amis" />
       </label>
-      <label className="grid gap-2 text-sm text-steel-300">
+      <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
         Plateforme
-        <select name="platform" className={inputClass} defaultValue="lichess">
-          <option value="lichess">Lichess (parties creees automatiquement)</option>
-          <option value="chesscom">chess.com (les joueurs se defient eux-memes)</option>
+        <select name="platform" className={inputClass} defaultValue="chesscom">
+          <option value="chesscom">chess.com (les joueurs se défient eux-mêmes)</option>
+          <option value="lichess">Lichess (parties créées automatiquement)</option>
         </select>
       </label>
-      <label className="grid gap-2 text-sm text-steel-300">
+      <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
         Format
         <select className={inputClass} value={format} onChange={(event) => setFormat(event.target.value as 'swiss' | 'round_robin')}>
-          <option value="swiss">Systeme suisse</option>
+          <option value="swiss">Système suisse</option>
           <option value="round_robin">Toutes rondes (chacun contre chacun)</option>
         </select>
       </label>
       {format === 'swiss' && (
-        <label className="grid gap-2 text-sm text-steel-300">
+        <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
           Nombre de rondes
           <input name="rounds" type="number" min={1} max={15} defaultValue={5} className={inputClass} />
         </label>
       )}
-      <label className="grid gap-2 text-sm text-steel-300">
-        Cadence (minutes+increment)
+      <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
+        Cadence (minutes + incrément, ex. 10+5)
         <input name="time_control" required pattern="\d{1,3}\+\d{1,2}" defaultValue="10+5" className={inputClass} />
       </label>
-      <label className="grid gap-2 text-sm text-steel-300">
-        Debut (ton heure locale)
+      <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
+        Début (ton heure locale)
         <input name="start_at" type="datetime-local" required className={inputClass} />
       </label>
       <div className="flex flex-col gap-2 md:col-span-2">
         <Button type="submit" disabled={loading}>
-          {loading ? 'Creation...' : 'Creer le tournoi'}
+          {loading ? 'Création…' : 'Créer le tournoi'}
         </Button>
-        {message && <p className={message.error ? 'text-sm text-red-400' : 'text-sm text-accent-400'}>{message.text}</p>}
+        {message && <p className={message.error ? 'text-sm text-loss' : 'text-sm text-accent-400'}>{message.text}</p>}
       </div>
     </form>
   );

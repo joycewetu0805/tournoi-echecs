@@ -2,7 +2,7 @@ import { ApiButton } from '@/components/actions/ApiButton';
 import { challengeLink } from '@/lib/chess';
 import type { MatchRow, TournamentRow } from '@/lib/db';
 
-/** Liens et consignes pour jouer une partie programmee (affiche aux deux joueurs). */
+/** Consignes pour jouer une partie programmée (affiché aux deux joueurs). */
 export function MatchPlay({
   match,
   tournament,
@@ -15,7 +15,7 @@ export function MatchPlay({
   if (match.status !== 'scheduled' || !match.player2_id) return null;
 
   return (
-    <div className="mt-3 flex flex-col gap-3 rounded-xl border border-accent-400/30 bg-base-800/60 p-4 text-sm">
+    <div className="mt-3 flex flex-col gap-3 rounded-xl border border-accent-400/30 bg-base-900/50 p-4 text-sm">
       {tournament.platform === 'lichess' ? (
         <>
           {match.game_url ? (
@@ -25,34 +25,35 @@ export function MatchPlay({
           ) : (
             opponentUsername && (
               <a href={challengeLink('lichess', opponentUsername)} target="_blank" rel="noreferrer" className="button-primary !w-auto self-start">
-                Defier {opponentUsername} sur Lichess
+                Défier {opponentUsername} sur Lichess
               </a>
             )
           )}
-          <p className="text-steel-400">
-            Cadence {tournament.time_control}. {match.game_url ? 'Le lien est reserve a vous deux.' : `Lance un defi avec cette cadence.`}
-          </p>
+          <p className="text-steel-500">Cadence {tournament.time_control}.</p>
         </>
       ) : (
         <>
+          <ol className="list-inside list-decimal space-y-1 text-steel-300">
+            <li>
+              Ouvre le profil chess.com de ton adversaire{opponentUsername ? ` (${opponentUsername})` : ''} et clique sur « Défier ».
+            </li>
+            <li>Cadence {tournament.time_control}. Partie classée ou non, comme vous voulez.</li>
+            <li>Le résultat apparaît ici tout seul quelques minutes après la partie.</li>
+          </ol>
           {opponentUsername && (
             <a href={challengeLink('chesscom', opponentUsername)} target="_blank" rel="noreferrer" className="button-primary !w-auto self-start">
-              Voir {opponentUsername} sur chess.com
+              Ouvrir {opponentUsername} sur chess.com
             </a>
           )}
-          <p className="text-steel-400">
-            Defie ton adversaire sur chess.com (bouton « Defier » sur son profil) avec la cadence {tournament.time_control}. Une partie
-            non classee convient. Le resultat est recupere automatiquement apres la partie.
-          </p>
         </>
       )}
       <ApiButton
         url={`/api/matches/${match.id}/sync`}
-        label="Verifier le resultat"
-        pendingLabel="Verification..."
+        label="J'ai fini : vérifier le résultat"
+        pendingLabel="Vérification…"
         variant="ghost"
-        className="self-start text-xs"
-        successMessage={(data) => (data.updated ? 'Resultat enregistre !' : 'Pas encore de partie terminee trouvee.')}
+        className="self-start text-[13px]"
+        successMessage={{ field: 'updated', truthy: 'Résultat enregistré !', falsy: 'Pas encore de partie terminée trouvée. Réessaie dans 1 à 2 min.' }}
       />
     </div>
   );

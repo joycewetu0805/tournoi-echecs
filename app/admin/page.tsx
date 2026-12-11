@@ -18,10 +18,10 @@ export default async function AdminPage() {
   if (!user) redirect('/login?next=/admin');
   if (user.role !== 'admin') {
     return (
-      <main className="min-h-screen bg-chess">
+      <main className="bg-chess">
         <Section>
           <Card className="p-6">
-            <p className="text-steel-300">Cette page est reservee aux organisateurs.</p>
+            <p className="text-steel-300">Cette page est réservée aux organisateurs.</p>
           </Card>
         </Section>
       </main>
@@ -31,11 +31,11 @@ export default async function AdminPage() {
   const tournaments = listTournaments();
 
   return (
-    <main className="min-h-screen bg-chess">
+    <main className="bg-chess">
       <Section className="grid gap-8">
         <div>
           <Badge>Administration</Badge>
-          <h1 className="mt-4 text-2xl font-semibold">Console organisateur</h1>
+          <h1 className="mt-4 text-3xl font-semibold">Console organisateur</h1>
         </div>
 
         <Card className="p-6 md:p-8">
@@ -59,11 +59,11 @@ export default async function AdminPage() {
                       {t.name}
                     </Link>
                   </h2>
-                  <p className="mt-1 text-sm text-steel-400">
+                  <p className="mt-1 text-sm text-steel-500">
                     {PLATFORM_LABEL[t.platform]} · {FORMAT_LABEL[t.format]} · {t.rounds} rondes · {t.time_control} · {t.player_count} joueur(s)
                   </p>
-                  <p className="mt-1 text-sm text-steel-400">
-                    Debut : <LocalTime iso={t.start_at} />
+                  <p className="mt-1 text-sm text-steel-500">
+                    Début : <LocalTime iso={t.start_at} />
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -71,9 +71,9 @@ export default async function AdminPage() {
                     <ApiButton
                       url={`/api/admin/tournaments/${t.id}`}
                       body={{ action: 'start' }}
-                      label="Demarrer (ronde 1)"
+                      label="Démarrer (ronde 1)"
                       pendingLabel="Appariements..."
-                      confirm="Fermer les inscriptions et generer la ronde 1 ?"
+                      confirm="Fermer les inscriptions et générer la ronde 1 ?"
                     />
                   )}
                   {t.status === 'running' && (
@@ -81,17 +81,17 @@ export default async function AdminPage() {
                       <ApiButton
                         url={`/api/admin/tournaments/${t.id}`}
                         body={{ action: 'sync' }}
-                        label="Synchroniser les resultats"
+                        label="Synchroniser les résultats"
                         pendingLabel="Synchronisation..."
                         variant="ghost"
-                        successMessage={(data) => `${data.updated ?? 0} resultat(s) recupere(s).`}
+                        successMessage="{updated} résultat(s) récupéré(s)."
                       />
                       <ApiButton
                         url={`/api/admin/tournaments/${t.id}`}
                         body={{ action: 'next' }}
                         label={t.current_round >= t.rounds ? 'Terminer le tournoi' : 'Ronde suivante'}
                         pendingLabel="..."
-                        confirm={t.current_round >= t.rounds ? 'Cloturer le tournoi ?' : `Generer la ronde ${t.current_round + 1} ?`}
+                        confirm={t.current_round >= t.rounds ? 'Clôturer le tournoi ?' : `Générer la ronde ${t.current_round + 1} ?`}
                       />
                     </>
                   )}
@@ -101,7 +101,7 @@ export default async function AdminPage() {
                       method="DELETE"
                       label="Supprimer"
                       variant="ghost"
-                      confirm={`Supprimer definitivement « ${t.name} » ?`}
+                      confirm={`Supprimer définitivement « ${t.name} » ?`}
                     />
                   )}
                 </div>
@@ -109,39 +109,39 @@ export default async function AdminPage() {
 
               {t.status === 'running' && (
                 <div className="mt-6">
-                  <p className="text-xs uppercase tracking-widest text-steel-500">
-                    Ronde {t.current_round}/{t.rounds} · {pending} partie(s) sans resultat
+                  <p className="eyebrow">
+                    Ronde {t.current_round}/{t.rounds} · {pending} partie(s) sans résultat
                   </p>
                   <div className="mt-3 grid gap-3">
                     {matches.map((match) => (
                       <div
                         key={match.id}
-                        className="flex flex-col gap-2 border-b border-white/5 pb-3 text-sm md:flex-row md:items-center md:justify-between"
+                        className="flex flex-col gap-2 border-b border-gold/15 pb-3 text-sm md:flex-row md:items-center md:justify-between"
                       >
                         <span>
                           <span className="text-steel-500">#{match.board} </span>
-                          {names.get(match.player1_id) ?? '?'} vs {match.player2_id ? names.get(match.player2_id) ?? '?' : 'exempt'}
+                          {names.get(match.player1_id) ?? '?'} <span className="text-steel-700">contre</span> {match.player2_id ? names.get(match.player2_id) ?? '?' : 'exempt'}
                         </span>
                         <span className={match.status === 'scheduled' ? 'text-steel-500' : 'text-accent-400'}>
                           {resultLabel(match)}
-                          {match.result_source === 'auto' && ' · auto'}
+                          {match.result_source === 'auto' && ' · auto chess.com'}
                         </span>
                         <span className="flex flex-wrap items-center gap-2">
                           {match.game_url && (
-                            <a href={match.game_url} target="_blank" rel="noreferrer" className="text-xs text-neon-400 underline">
+                            <a href={match.game_url} target="_blank" rel="noreferrer" className="text-[13px] link">
                               Partie
                             </a>
                           )}
                           {match.player2_id && (
-                            <ResultSelect matchId={match.id} player1Id={match.player1_id} player2Id={match.player2_id} />
+                            <ResultSelect matchId={match.id} />
                           )}
                           {match.player2_id && match.status === 'scheduled' && t.platform === 'lichess' && (
                             <ApiButton
                               url={`/api/admin/matches/${match.id}`}
                               body={{ action: 'recreate_game' }}
-                              label="Recreer la partie Lichess"
+                              label="Recréer la partie Lichess"
                               variant="ghost"
-                              className="text-xs"
+                              className="text-[13px]"
                             />
                           )}
                         </span>

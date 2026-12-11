@@ -33,7 +33,7 @@ export async function rateLimit(action: string, max: number, windowSeconds: numb
     ).run(key, now);
     return;
   }
-  if (row.count >= max) throw new HttpError(429, 'Trop de tentatives, reessaie dans une minute.');
+  if (row.count >= max) throw new HttpError(429, 'Trop de tentatives, réessaie dans une minute.');
   db.prepare('update rate_limits set count = count + 1 where key = ?').run(key);
 }
 
@@ -46,7 +46,7 @@ export function handle<Args extends unknown[]>(fn: (...args: Args) => Promise<Re
         return NextResponse.json({ error: error.message }, { status: error.status });
       }
       if (error instanceof ZodError) {
-        return NextResponse.json({ error: error.issues[0]?.message ?? 'Donnees invalides.' }, { status: 400 });
+        return NextResponse.json({ error: error.issues[0]?.message ?? 'Données invalides.' }, { status: 400 });
       }
       console.error(error);
       return NextResponse.json({ error: 'Erreur interne.' }, { status: 500 });

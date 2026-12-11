@@ -149,7 +149,7 @@ export async function recreateLichessGame(matchId: string) {
 
 export async function startTournament(tournamentId: string, adminId: string) {
   const tournament = requireTournament(tournamentId);
-  if (tournament.status !== 'registration') throw new HttpError(400, 'Le tournoi a deja commence.');
+  if (tournament.status !== 'registration') throw new HttpError(400, 'Le tournoi a déjà commencé.');
   const participants = getParticipants(tournamentId);
   if (participants.length < 2) throw new HttpError(400, 'Il faut au moins 2 joueurs inscrits.');
   const missing = participants.filter((p) => !platformUsername(p, tournament.platform));
@@ -176,7 +176,7 @@ export async function advanceTournament(tournamentId: string, adminId: string) {
   const pending = getDb()
     .prepare("select count(*) as n from matches where tournament_id = ? and round_no = ? and status = 'scheduled'")
     .get(tournamentId, tournament.current_round) as { n: number };
-  if (pending.n > 0) throw new HttpError(400, `${pending.n} partie(s) de la ronde ${tournament.current_round} sans resultat.`);
+  if (pending.n > 0) throw new HttpError(400, `${pending.n} partie(s) de la ronde ${tournament.current_round} sans résultat.`);
 
   if (tournament.current_round >= tournament.rounds) {
     getDb().prepare("update tournaments set status = 'finished' where id = ?").run(tournamentId);
@@ -205,7 +205,7 @@ export function setMatchResult(matchId: string, result: ResultInput, source: 'ma
     if (!match) throw new HttpError(404, 'Match introuvable.');
     if (!match.player2_id) throw new HttpError(400, 'Un bye ne se modifie pas.');
     if ('winnerId' in result && ![match.player1_id, match.player2_id].includes(result.winnerId)) {
-      throw new HttpError(400, 'Le gagnant doit etre un des deux joueurs.');
+      throw new HttpError(400, "Le gagnant doit être l'un des deux joueurs.");
     }
 
     // 1. Annuler l'ELO deja applique (correction d'un resultat)

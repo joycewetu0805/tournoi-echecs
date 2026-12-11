@@ -7,14 +7,14 @@ export function LogoutButton() {
   return (
     <button
       type="button"
-      className="text-sm text-steel-300 hover:text-accent-400"
+      className="text-sm text-steel-300 transition hover:text-accent-400"
       onClick={async () => {
         await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         router.push('/');
         router.refresh();
       }}
     >
-      Deconnexion
+      Déconnexion
     </button>
   );
 }

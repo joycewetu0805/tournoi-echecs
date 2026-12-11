@@ -13,10 +13,15 @@ type Props = {
   confirm?: string;
   variant?: 'primary' | 'ghost';
   className?: string;
-  successMessage?: (data: any) => string | null;
+  /**
+   * Message affiche apres succes (props serialisables : ce composant est appele depuis des pages serveur).
+   * - chaine : les {champ} sont remplaces par les valeurs de la reponse JSON
+   * - objet : message selon qu'un champ de la reponse est vrai ou faux
+   */
+  successMessage?: string | { field: string; truthy: string; falsy: string };
 };
 
-/** Bouton qui appelle une route API en JSON puis rafraichit la page. */
+/** Bouton qui appelle une route API en JSON puis rafraîchit la page. */
 export function ApiButton({ url, method = 'POST', body, label, pendingLabel, confirm, variant = 'primary', className, successMessage }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -36,7 +41,14 @@ export function ApiButton({ url, method = 'POST', body, label, pendingLabel, con
       if (!response.ok) {
         setMessage({ text: data.error ?? 'Erreur inconnue.', error: true });
       } else {
-        const text = successMessage?.(data);
+        const text =
+          typeof successMessage === 'string'
+            ? successMessage.replace(/\{(\w+)\}/g, (_, key) => String(data?.[key] ?? 0))
+            : successMessage
+              ? data?.[successMessage.field]
+                ? successMessage.truthy
+                : successMessage.falsy
+              : null;
         if (text) setMessage({ text, error: false });
         router.refresh();
       }
@@ -50,9 +62,9 @@ export function ApiButton({ url, method = 'POST', body, label, pendingLabel, con
   return (
     <span className="inline-flex flex-col gap-1">
       <Button type="button" variant={variant} className={className} disabled={loading} onClick={onClick}>
-        {loading ? pendingLabel ?? '...' : label}
+        {loading ? pendingLabel ?? '…' : label}
       </Button>
-      {message && <span className={message.error ? 'text-xs text-red-400' : 'text-xs text-accent-400'}>{message.text}</span>}
+      {message && <span className={message.error ? 'text-[13px] text-loss' : 'text-[13px] text-accent-400'}>{message.text}</span>}
     </span>
   );
 }
