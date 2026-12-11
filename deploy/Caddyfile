@@ -1,0 +1,8 @@
+# Alternative a nginx : Caddy obtient et renouvelle le certificat HTTPS tout seul.
+# Ajouter ce bloc au Caddyfile existant du VPS (remplacer exemple.tech), puis : systemctl reload caddy
+exemple.tech, www.exemple.tech {
+    encode gzip
+    reverse_proxy 127.0.0.1:3010 {
+        header_up X-Forwarded-For {remote_host}
+    }
+}

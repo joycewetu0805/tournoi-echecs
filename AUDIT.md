@@ -1,5 +1,25 @@
 # Audit du projet tournoi-echecs (11/12/2026)
 
+## Suivi (11/12/2026) : ce qui a été corrigé
+
+Le projet a été refondu pour un tournoi en ligne entre amis, auto-hébergé sur le VPS :
+
+- **Supabase retiré** : base SQLite locale et authentification maison (scrypt + sessions httpOnly). Les points S1 à S4 ne s'appliquent plus au code. **Mais la clé `service_role` publiée reste dans l'historique git** : il faut révoquer les clés ou supprimer le projet Supabase.
+- **Dépendances** : Next.js 15.5.29 + React 19, `npm audit` : 0 vulnérabilité (S5).
+- **Inscription gratuite** : le module M-Pesa, paiements et finances a été supprimé.
+- **chess.com / Lichess** : pseudo vérifié à l'enregistrement ; parties Lichess créées automatiquement ; résultats des deux plateformes récupérés automatiquement (cron toutes les 3 min + bouton joueur) ; correction manuelle possible par l'admin, avec recalcul de l'ELO.
+- **Fuseaux horaires** : dates stockées en UTC, affichées dans le fuseau de chaque joueur. Le calendrier hebdomadaire figé a été supprimé.
+- **Emails masqués** dans le classement (S6).
+- **Rate limit par IP** et par action (S7). **Secret cron** uniquement dans un en-tête, comparé en temps constant (S8).
+- **Validation zod** de toutes les entrées, messages d'erreur internes masqués. **CSRF** : JSON obligatoire sur les routes d'écriture + cookies `SameSite=Lax` (S9).
+- **Logique** : appariement suisse sans revanche (backtracking) avec un seul bye par joueur, toutes-rondes (méthode Berger), classement calculé depuis les matchs avec départage Buchholz, ELO transactionnel.
+- **Déploiement** : Docker + script d'installation pour le VPS (`deploy/install.sh`), voir `DEPLOYMENT.md`.
+- **Tests** : `npm test` (appariements, classement, ELO, lecture des parties chess.com/Lichess).
+
+Le rapport d'origine suit, inchangé.
+
+---
+
 Objectif visé : un tournoi d'échecs en ligne entre amis (Canada, États-Unis, Chine), hébergé sur un VPS, où chaque joueur relie son compte d'échecs en ligne et s'inscrit sur le site.
 
 Verdict court : la base (Next.js 14 + Supabase, logique de poules/swiss/ELO) est récupérable, mais le site **n'est pas utilisable en l'état** et **ne doit pas être mis en ligne tel quel** à cause de deux failles de sécurité critiques. Le front est presque entièrement une maquette statique, et le projet a été pensé pour un tournoi universitaire payant en présentiel (M-Pesa, salle, pause déjeuner), pas pour un tournoi en ligne entre amis.
