@@ -2,7 +2,7 @@ import { getDb, newId, nowIso, logAdminAction, type MatchRow, type PublicUser, t
 import { HttpError } from './auth';
 import { computeEloDelta } from './elo';
 import { computeStandings } from './standings';
-import { roundRobinPairings, roundRobinRoundCount, swissPairings, type Pairing } from './pairing';
+import { leaguePairings, leagueRoundCount, roundRobinRoundCount, swissPairings, type Pairing } from './pairing';
 import { notifyFinished, notifyResult, notifyRound } from './mail';
 import { createLichessGame, findChesscomResult, findLichessResult, normalizeUsername } from './chess';
 
@@ -49,9 +49,11 @@ export function getMatches(tournamentId: string) {
 
 export function getStandings(tournamentId: string) {
   const participants = getParticipants(tournamentId);
+  const tournament = getTournament(tournamentId);
   return computeStandings(
     participants.map((p) => p.id),
-    getMatches(tournamentId)
+    getMatches(tournamentId),
+    { byeCountsAsWin: tournament?.format !== 'round_robin' }
   );
 }
 
@@ -68,7 +70,7 @@ function buildPairings(tournament: TournamentRow, roundNo: number): Pairing[] {
     const ordered = getDb()
       .prepare('select user_id from registrations where tournament_id = ? order by created_at, user_id')
       .all(tournament.id) as { user_id: string }[];
-    return roundRobinPairings(
+    return leaguePairings(
       ordered.map((r) => r.user_id),
       roundNo
     );
@@ -158,7 +160,7 @@ export async function startTournament(tournamentId: string, adminId: string) {
   }
 
   if (tournament.format === 'round_robin') {
-    tournament.rounds = roundRobinRoundCount(participants.length);
+    tournament.rounds = leagueRoundCount(participants.length, tournament.legs);
     getDb().prepare('update tournaments set rounds = ? where id = ?').run(tournament.rounds, tournamentId);
   } else {
     // pas plus de rondes que d'adversaires possibles

@@ -1,6 +1,7 @@
 import { ApiButton } from '@/components/actions/ApiButton';
 import { challengeLink } from '@/lib/chess';
 import type { MatchRow, TournamentRow } from '@/lib/db';
+import { formatTimeControl } from '@/lib/timeControls';
 
 /** Consignes pour jouer une partie programmée (affiché aux deux joueurs). */
 export function MatchPlay({
@@ -29,7 +30,7 @@ export function MatchPlay({
               </a>
             )
           )}
-          <p className="text-steel-500">Cadence {tournament.time_control}.</p>
+          <p className="text-steel-500">Cadence {formatTimeControl(tournament.time_control)}.</p>
         </>
       ) : (
         <>
@@ -37,7 +38,9 @@ export function MatchPlay({
             <li>
               Ouvre le profil chess.com de ton adversaire{opponentUsername ? ` (${opponentUsername})` : ''} et clique sur « Défier ».
             </li>
-            <li>Cadence {tournament.time_control}. Partie classée ou non, comme vous voulez.</li>
+            <li>
+              Dans la fenêtre « Défier », choisis la cadence <strong className="text-accent-400">{formatTimeControl(tournament.time_control)}</strong>. Partie classée ou non, comme vous voulez.
+            </li>
             <li>Le résultat apparaît ici tout seul quelques minutes après la partie.</li>
           </ol>
           {opponentUsername && (

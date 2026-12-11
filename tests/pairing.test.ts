@@ -73,3 +73,38 @@ for (const n of [4, 5, 6]) {
     }
   });
 }
+
+import { leaguePairings, leagueRoundCount } from '../lib/pairing.ts';
+
+test('championnat aller-retour a 4 (Chris, David, Greg, Manassé) : 6 journées, chaque affiche 2 fois, couleurs inversées', () => {
+  const players = ['C', 'D', 'G', 'M'];
+  assert.equal(leagueRoundCount(4, 2), 6);
+  assert.equal(leagueRoundCount(4, 1), 3);
+  const games = [];
+  for (let round = 1; round <= 6; round += 1) {
+    const pairings = leaguePairings(players, round);
+    assert.equal(pairings.length, 2);
+    // chacun joue exactement une fois par journee
+    assert.deepEqual(pairings.flatMap((p) => [p.white, p.black]).sort(), players);
+    games.push(...pairings.map((p) => ({ round, ...p })));
+  }
+  const key = (a, b) => [a, b].sort().join('-');
+  const byPair = new Map();
+  for (const g of games) byPair.set(key(g.white, g.black), [...(byPair.get(key(g.white, g.black)) ?? []), g]);
+  assert.equal(byPair.size, 6); // C-D, C-G, C-M, D-G, D-M, G-M
+  for (const [, list] of byPair) {
+    assert.equal(list.length, 2);
+    assert.ok(list[0].round <= 3 && list[1].round >= 4, 'aller dans les journées 1-3, retour dans 4-6');
+    assert.equal(list[0].white, list[1].black, 'couleurs inversées au retour');
+  }
+});
+
+test('championnat a 5 : chacun a une journée de repos par phase', () => {
+  const players = ['a', 'b', 'c', 'd', 'e'];
+  assert.equal(leagueRoundCount(5, 2), 10);
+  const rests = new Map();
+  for (let round = 1; round <= 10; round += 1) {
+    for (const p of leaguePairings(players, round)) if (p.black === null) rests.set(p.white, (rests.get(p.white) ?? 0) + 1);
+  }
+  assert.deepEqual([...rests.values()], [2, 2, 2, 2, 2]);
+});

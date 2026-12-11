@@ -1,4 +1,7 @@
 // Classement d'un tournoi calcule a partir des matchs (pas de table a synchroniser).
+// Bareme championnat : victoire 3, nulle 1, defaite 0.
+
+import { DRAW_POINTS, WIN_POINTS } from './scoring.ts';
 
 export type StandingMatch = {
   player1_id: string;
@@ -19,7 +22,13 @@ export type Standing = {
   hadBye: boolean;
 };
 
-export function computeStandings(playerIds: string[], matches: StandingMatch[]): Standing[] {
+export type StandingOptions = {
+  /** Suisse : l'exempt marque une victoire. Championnat : simple journee de repos (0 point). */
+  byeCountsAsWin?: boolean;
+};
+
+export function computeStandings(playerIds: string[], matches: StandingMatch[], options: StandingOptions = {}): Standing[] {
+  const byeCountsAsWin = options.byeCountsAsWin ?? true;
   const table = new Map<string, Standing>();
   for (const id of playerIds) {
     table.set(id, { player_id: id, points: 0, wins: 0, draws: 0, losses: 0, played: 0, buchholz: 0, opponents: [], hadBye: false });
@@ -30,10 +39,9 @@ export function computeStandings(playerIds: string[], matches: StandingMatch[]):
     if (!p1) continue;
 
     if (!match.player2_id) {
-      // bye = 1 point
       p1.hadBye = true;
-      if (match.status !== 'scheduled') {
-        p1.points += 1;
+      if (byeCountsAsWin && match.status !== 'scheduled') {
+        p1.points += WIN_POINTS;
         p1.wins += 1;
       }
       continue;
@@ -48,16 +56,16 @@ export function computeStandings(playerIds: string[], matches: StandingMatch[]):
     p1.played += 1;
     p2.played += 1;
     if (match.status === 'draw' || (match.status === 'completed' && !match.winner_id)) {
-      p1.points += 0.5;
-      p2.points += 0.5;
+      p1.points += DRAW_POINTS;
+      p2.points += DRAW_POINTS;
       p1.draws += 1;
       p2.draws += 1;
     } else if (match.winner_id === p1.player_id) {
-      p1.points += 1;
+      p1.points += WIN_POINTS;
       p1.wins += 1;
       p2.losses += 1;
     } else if (match.winner_id === p2.player_id) {
-      p2.points += 1;
+      p2.points += WIN_POINTS;
       p2.wins += 1;
       p1.losses += 1;
     }
@@ -68,5 +76,6 @@ export function computeStandings(playerIds: string[], matches: StandingMatch[]):
     standing.buchholz = standing.opponents.reduce((sum, id) => sum + (table.get(id)?.points ?? 0), 0);
   }
 
-  return [...table.values()].sort((a, b) => b.points - a.points || b.buchholz - a.buchholz || b.wins - a.wins);
+  // Departage : points, puis nombre de victoires, puis Buchholz.
+  return [...table.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || b.buchholz - a.buchholz);
 }

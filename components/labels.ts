@@ -1,4 +1,5 @@
 import type { MatchRow, TournamentRow } from '@/lib/db';
+import { leagueRoundCount } from '@/lib/pairing';
 
 export const PLATFORM_LABEL: Record<TournamentRow['platform'], string> = {
   chesscom: 'chess.com',
@@ -7,8 +8,22 @@ export const PLATFORM_LABEL: Record<TournamentRow['platform'], string> = {
 
 export const FORMAT_LABEL: Record<TournamentRow['format'], string> = {
   swiss: 'Système suisse',
-  round_robin: 'Toutes rondes'
+  round_robin: 'Championnat'
 };
+
+/** « Système suisse », « Championnat » ou « Championnat aller-retour ». */
+export function formatLabel(t: Pick<TournamentRow, 'format' | 'legs'>) {
+  if (t.format === 'round_robin') return t.legs >= 2 ? 'Championnat aller-retour' : 'Championnat';
+  return FORMAT_LABEL[t.format];
+}
+
+/** Une « ronde » en suisse, une « journée » en championnat. */
+export function roundWord(t: Pick<TournamentRow, 'format'>, plural = false) {
+  const word = t.format === 'round_robin' ? 'journée' : 'ronde';
+  return plural ? `${word}s` : word;
+}
+
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const STATUS_LABEL: Record<TournamentRow['status'], string> = {
   registration: 'Inscriptions ouvertes',
@@ -51,4 +66,14 @@ export function timeAgo(iso: string | null) {
   const hours = Math.round(minutes / 60);
   if (hours < 48) return `il y a ${hours} h`;
   return `il y a ${Math.round(hours / 24)} j`;
+}
+
+/**
+ * « 5 rondes » / « 6 journées ». Avant le départ d'un championnat, le nombre de journées
+ * dépend des inscrits : on l'estime avec le nombre actuel.
+ */
+export function roundsText(t: Pick<TournamentRow, 'format' | 'legs' | 'rounds' | 'status'>, playerCount: number) {
+  const count = t.format === 'round_robin' && t.status === 'registration' ? (playerCount >= 2 ? leagueRoundCount(playerCount, t.legs) : 0) : t.rounds;
+  if (!count) return t.legs >= 2 ? 'matchs aller et retour' : 'chacun contre chacun';
+  return `${count} ${roundWord(t, count > 1)}`;
 }
