@@ -1,6 +1,6 @@
 import { profileLink } from '@/lib/chess';
 
-export type PodiumPlayer = { id: string; name: string; username: string | null; rating: number | null };
+export type PodiumPlayer = { id: string; name: string; username: string | null; rating: number | null; value?: string };
 
 const STEPS = [
   { place: 2, medal: 'medal-silver', height: 'h-24 md:h-28' },
@@ -8,7 +8,7 @@ const STEPS = [
   { place: 3, medal: 'medal-bronze', height: 'h-16 md:h-20' }
 ];
 
-/** Podium du top 3 (Elo chess.com rapide). Ordre visuel : 2e, 1er, 3e. */
+/** Podium du top 3 (Elo chess.com rapide, ou `value` si fourni). Ordre visuel : 2e, 1er, 3e. */
 export function Podium({ players }: { players: PodiumPlayer[] }) {
   if (players.length === 0) return null;
   return (
@@ -33,7 +33,7 @@ export function Podium({ players }: { players: PodiumPlayer[] }) {
                     {player.username}
                   </a>
                 )}
-                <span className="mt-1 text-base font-semibold tabular-nums text-accent-400">{player.rating ?? '—'}</span>
+                <span className="mt-1 text-base font-semibold tabular-nums text-accent-400">{player.value ?? player.rating ?? '—'}</span>
               </>
             ) : (
               <span className="text-[13px] text-steel-700">—</span>
