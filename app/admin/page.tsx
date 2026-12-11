@@ -38,7 +38,7 @@ export default async function AdminPage() {
           <h1 className="mt-4 text-3xl font-semibold">Console organisateur</h1>
         </div>
 
-        <Card className="p-6 md:p-8">
+        <Card className="p-5 md:p-8">
           <h2 className="text-lg font-semibold">Nouveau tournoi</h2>
           <div className="mt-6">
             <CreateTournamentForm />

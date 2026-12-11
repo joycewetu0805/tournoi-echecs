@@ -48,6 +48,18 @@ select:focus-visible {
   background-size: 128px 128px;
 }
 
+/* iOS Safari : les champs date/heure ont une largeur intrinsèque qui déborde des cartes. */
+input[type='datetime-local'].input,
+input[type='date'].input,
+input[type='time'].input {
+  -webkit-appearance: none;
+  appearance: none;
+  text-align: left;
+}
+input[type='datetime-local']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 @layer components {
   .card {
     @apply min-w-0 rounded-2xl border border-gold/30 bg-panel shadow-card;
@@ -58,7 +70,7 @@ select:focus-visible {
   }
 
   .input {
-    @apply w-full min-w-0 rounded-xl border border-gold/25 bg-base-900/70 min-h-11 px-4 py-3 text-base text-steel-100 placeholder:text-steel-700 transition focus:border-accent-400;
+    @apply block w-full min-w-0 max-w-full rounded-xl border border-gold/25 bg-base-900/70 min-h-11 px-4 py-3 text-base text-steel-100 placeholder:text-steel-700 transition focus:border-accent-400;
   }
 
   .button-primary {
