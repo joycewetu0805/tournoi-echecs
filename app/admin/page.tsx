@@ -10,6 +10,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { getMatches, getParticipants, listTournaments } from '@/lib/tournament';
 import { CreateTournamentForm } from './CreateTournamentForm';
 import { ResultSelect } from './ResultSelect';
+import { formatTimeControl } from '@/lib/timeControls';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,7 +61,7 @@ export default async function AdminPage() {
                     </Link>
                   </h2>
                   <p className="mt-1 text-sm text-steel-500">
-                    {PLATFORM_LABEL[t.platform]} · {FORMAT_LABEL[t.format]} · {t.rounds} rondes · {t.time_control} · {t.player_count} joueur(s)
+                    {PLATFORM_LABEL[t.platform]} · {FORMAT_LABEL[t.format]} · {t.rounds} rondes · {formatTimeControl(t.time_control)} · {t.player_count} joueur(s)
                   </p>
                   <p className="mt-1 text-sm text-steel-500">
                     Début : <LocalTime iso={t.start_at} />

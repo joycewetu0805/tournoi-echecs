@@ -88,3 +88,19 @@ test('timeControlCategory suit les seuils chess.com', async () => {
   assert.equal(timeControlCategory('10+0'), 'rapid');
   assert.equal(timeControlCategory('10+5'), 'rapid');
 });
+
+import { formatTimeControl, TIME_CONTROL_GROUPS } from '../lib/timeControls.ts';
+import { timeControlCategory } from '../lib/chess.ts';
+
+test('formatTimeControl affiche comme chess.com', () => {
+  assert.equal(formatTimeControl('10+0'), '10 min');
+  assert.equal(formatTimeControl('10+5'), '10 | 5');
+  assert.equal(formatTimeControl('bizarre'), 'bizarre');
+});
+
+test('les cadences proposées tombent dans la bonne catégorie', () => {
+  const expected = ['bullet', 'blitz', 'rapid'];
+  TIME_CONTROL_GROUPS.forEach((group, i) => {
+    for (const option of group.options) assert.equal(timeControlCategory(option.value), expected[i], option.value);
+  });
+});

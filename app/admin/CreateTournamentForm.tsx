@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { DEFAULT_TIME_CONTROL, TIME_CONTROL_GROUPS } from '@/lib/timeControls';
 
 const inputClass = 'input';
 
@@ -11,6 +12,8 @@ export function CreateTournamentForm() {
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
   const [format, setFormat] = useState<'swiss' | 'round_robin'>('swiss');
+  const [timeControl, setTimeControl] = useState<string>(DEFAULT_TIME_CONTROL);
+  const custom = timeControl === 'custom';
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,7 +35,7 @@ export function CreateTournamentForm() {
           platform: form.get('platform'),
           format,
           rounds: Number(form.get('rounds') ?? 5),
-          time_control: form.get('time_control'),
+          time_control: custom ? form.get('time_control_custom') : timeControl,
           // date-heure locale du navigateur -> ISO UTC
           start_at: new Date(local).toISOString()
         })
@@ -43,6 +46,7 @@ export function CreateTournamentForm() {
         return;
       }
       formElement.reset();
+      setTimeControl(DEFAULT_TIME_CONTROL);
       setMessage({ text: 'Tournoi créé. Les inscriptions sont ouvertes.', error: false });
       router.refresh();
     } catch {
@@ -76,12 +80,31 @@ export function CreateTournamentForm() {
         <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
           Nombre de rondes
           <input name="rounds" type="number" min={1} max={15} defaultValue={5} className={inputClass} />
+          <span className="text-xs text-steel-500">Conseil : 4 à 8 joueurs → 3 ou 4 rondes, 9 à 16 joueurs → 4 ou 5 rondes.</span>
         </label>
       )}
       <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
-        Cadence (minutes + incrément, ex. 10+5)
-        <input name="time_control" required pattern="\d{1,3}\+\d{1,2}" defaultValue="10+5" className={inputClass} />
+        Cadence chess.com
+        <select className={inputClass} value={timeControl} onChange={(event) => setTimeControl(event.target.value)}>
+          {TIME_CONTROL_GROUPS.map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {group.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          <option value="custom">Personnalisée…</option>
+        </select>
+        <span className="text-xs text-steel-500">« 10 | 5 » = 10 minutes chacun, + 5 secondes à chaque coup joué.</span>
       </label>
+      {custom && (
+        <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
+          Cadence personnalisée (minutes+secondes, ex. 25+10)
+          <input name="time_control_custom" required pattern="\d{1,3}\+\d{1,2}" placeholder="25+10" className={inputClass} />
+        </label>
+      )}
       <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
         Début (ton heure locale)
         <input name="start_at" type="datetime-local" required className={inputClass} />

@@ -12,6 +12,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { profileLink, timeControlCategory } from '@/lib/chess';
 import { getMatches, getParticipants, getStandings, getTournament, platformUsername } from '@/lib/tournament';
+import { formatTimeControl } from '@/lib/timeControls';
 
 export const dynamic = 'force-dynamic';
 
@@ -101,7 +102,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
               <li className={chip}>{FORMAT_LABEL[tournament.format]}</li>
               <li className={chip}>{tournament.rounds} rondes</li>
               <li className={chip}>
-                {tournament.time_control} · {CATEGORY_LABEL[category]}
+                {formatTimeControl(tournament.time_control)} · {CATEGORY_LABEL[category]}
               </li>
               <li className={chip}>
                 {participants.length} joueur{participants.length > 1 ? 's' : ''}
