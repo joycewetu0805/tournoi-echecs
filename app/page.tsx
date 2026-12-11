@@ -5,7 +5,7 @@ import { LocalTime } from '@/components/LocalTime';
 import { Podium } from '@/components/Podium';
 import { StepIcon } from '@/components/StepIcon';
 import { topRapidPlayers } from '@/components/topPlayers';
-import { CATEGORY_LABEL, FORMAT_LABEL, STATUS_LABEL } from '@/components/labels';
+import { CATEGORY_LABEL, STATUS_LABEL, formatLabel, roundsText, roundWord, capitalize } from '@/components/labels';
 import { timeControlCategory } from '@/lib/chess';
 import { listTournaments } from '@/lib/tournament';
 import { getCurrentUser } from '@/lib/auth';
@@ -72,14 +72,14 @@ export default async function Home() {
                   {formatTimeControl(next.time_control)} · {CATEGORY_LABEL[timeControlCategory(next.time_control)]}
                 </li>
                 <li className="rounded-full border border-gold/30 px-3 py-1">
-                  {FORMAT_LABEL[next.format]} · {next.rounds} rondes
+                  {formatLabel(next)} · {roundsText(next, next.player_count)}
                 </li>
               </ul>
             </div>
             <div className="min-w-0">
               {next.status === 'running' ? (
                 <p className="font-display text-2xl text-steel-100">
-                  Ronde {next.current_round}/{next.rounds} en cours
+                  {capitalize(roundWord(next))} {next.current_round}/{next.rounds} en cours
                 </p>
               ) : (
                 <>
@@ -149,7 +149,7 @@ export default async function Home() {
                 <span className="min-w-0">
                   <span className="block font-display text-xl font-semibold text-steel-100 group-hover:text-accent-400">{t.name}</span>
                   <span className="mt-1 block text-[15px] text-steel-500">
-                    {FORMAT_LABEL[t.format]} · {t.rounds} rondes · {formatTimeControl(t.time_control)} · {t.player_count} joueur{t.player_count > 1 ? 's' : ''}
+                    {formatLabel(t)} · {roundsText(t, t.player_count)} · {formatTimeControl(t.time_control)} · {t.player_count} joueur{t.player_count > 1 ? 's' : ''}
                   </span>
                 </span>
                 <span className="flex items-center gap-4 text-[15px]">

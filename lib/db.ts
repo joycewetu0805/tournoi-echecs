@@ -37,6 +37,7 @@ create table if not exists tournaments (
   platform text not null default 'chesscom' check (platform in ('chesscom', 'lichess')),
   format text not null check (format in ('swiss', 'round_robin')),
   rounds integer not null,
+  legs integer not null default 1,
   time_control text not null,
   start_at text not null,
   status text not null default 'registration' check (status in ('registration', 'running', 'finished')),
@@ -127,6 +128,9 @@ function migrate(db: Database.Database) {
   ]) {
     if (!columns.has(name)) db.exec(`alter table users add column ${name} ${type}`);
   }
+  // Championnat aller-retour : nombre de phases (1 = aller simple, 2 = aller-retour).
+  const tournamentColumns = new Set((db.prepare('pragma table_info(tournaments)').all() as { name: string }[]).map((c) => c.name));
+  if (!tournamentColumns.has('legs')) db.exec('alter table tournaments add column legs integer not null default 1');
 }
 
 export function newId() {
@@ -166,6 +170,7 @@ export type TournamentRow = {
   platform: Platform;
   format: 'swiss' | 'round_robin';
   rounds: number;
+  legs: number;
   time_control: string;
   start_at: string;
   status: 'registration' | 'running' | 'finished';

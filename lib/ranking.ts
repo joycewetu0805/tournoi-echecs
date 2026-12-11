@@ -1,5 +1,7 @@
 // Fonctions pures de classement (sans base de données, testables).
 
+import { pointsFor } from './scoring.ts';
+
 export type PlayerRecord = {
   id: string;
   display_name: string;
@@ -16,17 +18,17 @@ export type PlayerRecord = {
 
 export type RankedRecord = PlayerRecord & { played: number; points: number; winRate: number };
 
-/** Classement aux victoires : victoires, puis points (V + ½N), puis moins de défaites, puis Elo chess.com rapide. */
-export function rankByWins(records: PlayerRecord[]): RankedRecord[] {
+/** Classement général façon championnat : points (V 3, N 1, D 0), puis victoires, puis moins de défaites, puis Elo chess.com rapide. */
+export function rankByPoints(records: PlayerRecord[]): RankedRecord[] {
   return records
     .map((r) => {
       const played = r.wins + r.draws + r.losses;
-      return { ...r, played, points: r.wins + r.draws / 2, winRate: played ? Math.round((r.wins / played) * 100) : 0 };
+      return { ...r, played, points: pointsFor(r.wins, r.draws), winRate: played ? Math.round((r.wins / played) * 100) : 0 };
     })
     .sort(
       (a, b) =>
-        b.wins - a.wins ||
         b.points - a.points ||
+        b.wins - a.wins ||
         a.losses - b.losses ||
         (b.chesscom_rapid ?? 0) - (a.chesscom_rapid ?? 0) ||
         a.display_name.localeCompare(b.display_name)

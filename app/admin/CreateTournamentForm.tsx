@@ -11,7 +11,8 @@ export function CreateTournamentForm() {
   const router = useRouter();
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [format, setFormat] = useState<'swiss' | 'round_robin'>('swiss');
+  // « league2 » = championnat aller-retour (format round_robin, 2 phases)
+  const [format, setFormat] = useState<'swiss' | 'league' | 'league2'>('league2');
   const [timeControl, setTimeControl] = useState<string>(DEFAULT_TIME_CONTROL);
   const custom = timeControl === 'custom';
 
@@ -33,7 +34,8 @@ export function CreateTournamentForm() {
         body: JSON.stringify({
           name: form.get('name'),
           platform: form.get('platform'),
-          format,
+          format: format === 'swiss' ? 'swiss' : 'round_robin',
+          legs: format === 'league2' ? 2 : 1,
           rounds: Number(form.get('rounds') ?? 5),
           time_control: custom ? form.get('time_control_custom') : timeControl,
           // date-heure locale du navigateur -> ISO UTC
@@ -71,10 +73,18 @@ export function CreateTournamentForm() {
       </label>
       <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
         Format
-        <select className={inputClass} value={format} onChange={(event) => setFormat(event.target.value as 'swiss' | 'round_robin')}>
+        <select className={inputClass} value={format} onChange={(event) => setFormat(event.target.value as 'swiss' | 'league' | 'league2')}>
+          <option value="league2">Championnat aller-retour</option>
+          <option value="league">Championnat (aller simple)</option>
           <option value="swiss">Système suisse</option>
-          <option value="round_robin">Toutes rondes (chacun contre chacun)</option>
         </select>
+        <span className="text-xs text-steel-500">
+          {format === 'league2'
+            ? 'Chacun affronte chaque adversaire 2 fois (aller puis retour, couleurs inversées). 4 joueurs → 6 journées.'
+            : format === 'league'
+              ? 'Chacun affronte chaque adversaire 1 fois. 4 joueurs → 3 journées.'
+              : 'Les joueurs à égalité de points s’affrontent, sans revanche. Tu choisis le nombre de rondes.'}
+        </span>
       </label>
       {format === 'swiss' && (
         <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">

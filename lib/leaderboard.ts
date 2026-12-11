@@ -1,7 +1,7 @@
 import { getDb } from './db';
 import type { PlayerRecord } from './ranking';
 
-export { rankByRating, rankByWins, type PlayerRecord, type RankedRecord } from './ranking';
+export { rankByPoints, rankByRating, type PlayerRecord, type RankedRecord } from './ranking';
 
 /**
  * Bilan de chaque joueur sur les parties des tournois du site (les exemptions ne comptent pas,

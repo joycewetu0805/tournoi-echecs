@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { LocalTime } from '@/components/LocalTime';
 import { ApiButton } from '@/components/actions/ApiButton';
-import { FORMAT_LABEL, PLATFORM_LABEL, STATUS_LABEL, resultLabel } from '@/components/labels';
+import { PLATFORM_LABEL, STATUS_LABEL, resultLabel, formatLabel, roundsText, roundWord, capitalize } from '@/components/labels';
 import { getCurrentUser } from '@/lib/auth';
 import { getMatches, getParticipants, listTournaments } from '@/lib/tournament';
 import { CreateTournamentForm } from './CreateTournamentForm';
@@ -61,7 +61,7 @@ export default async function AdminPage() {
                     </Link>
                   </h2>
                   <p className="mt-1 text-sm text-steel-500">
-                    {PLATFORM_LABEL[t.platform]} · {FORMAT_LABEL[t.format]} · {t.rounds} rondes · {formatTimeControl(t.time_control)} · {t.player_count} joueur(s)
+                    {PLATFORM_LABEL[t.platform]} · {formatLabel(t)} · {roundsText(t, t.player_count)} · {formatTimeControl(t.time_control)} · {t.player_count} joueur(s)
                   </p>
                   <p className="mt-1 text-sm text-steel-500">
                     Début : <LocalTime iso={t.start_at} />
@@ -72,9 +72,9 @@ export default async function AdminPage() {
                     <ApiButton
                       url={`/api/admin/tournaments/${t.id}`}
                       body={{ action: 'start' }}
-                      label="Démarrer (ronde 1)"
+                      label={`Démarrer (${roundWord(t)} 1)`}
                       pendingLabel="Appariements..."
-                      confirm="Fermer les inscriptions et générer la ronde 1 ?"
+                      confirm={`Fermer les inscriptions et générer la ${roundWord(t)} 1 ?`}
                     />
                   )}
                   {t.status === 'running' && (
@@ -90,9 +90,9 @@ export default async function AdminPage() {
                       <ApiButton
                         url={`/api/admin/tournaments/${t.id}`}
                         body={{ action: 'next' }}
-                        label={t.current_round >= t.rounds ? 'Terminer le tournoi' : 'Ronde suivante'}
+                        label={t.current_round >= t.rounds ? 'Terminer le tournoi' : `${capitalize(roundWord(t))} suivante`}
                         pendingLabel="..."
-                        confirm={t.current_round >= t.rounds ? 'Clôturer le tournoi ?' : `Générer la ronde ${t.current_round + 1} ?`}
+                        confirm={t.current_round >= t.rounds ? 'Clôturer le tournoi ?' : `Générer la ${roundWord(t)} ${t.current_round + 1} ?`}
                       />
                     </>
                   )}
@@ -111,7 +111,7 @@ export default async function AdminPage() {
               {t.status === 'running' && (
                 <div className="mt-6">
                   <p className="eyebrow">
-                    Ronde {t.current_round}/{t.rounds} · {pending} partie(s) sans résultat
+                    {capitalize(roundWord(t))} {t.current_round}/{t.rounds} · {pending} partie(s) sans résultat
                   </p>
                   <div className="mt-3 grid gap-3">
                     {matches.map((match) => (

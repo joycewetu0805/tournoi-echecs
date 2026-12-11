@@ -104,7 +104,9 @@ export function notifyRound(tournament: TournamentRow, roundNo: number, matches:
       const body = opponentId
         ? `<p>Ronde ${roundNo} de <strong>${escapeHtml(tournament.name)}</strong> : tu joues ${color} contre ${describe(players.get(opponentId))}.</p>
            <p>Defie ton adversaire sur chess.com en cadence <strong>${escapeHtml(tournament.time_control)}</strong>. Le resultat sera recupere automatiquement a la fin de la partie.</p>`
-        : `<p>Ronde ${roundNo} de <strong>${escapeHtml(tournament.name)}</strong> : tu es exempt (bye), tu marques 1 point sans jouer.</p>`;
+        : tournament.format === 'round_robin'
+          ? `<p>Journee ${roundNo} de <strong>${escapeHtml(tournament.name)}</strong> : journee de repos pour toi, tu ne joues pas.</p>`
+          : `<p>Ronde ${roundNo} de <strong>${escapeHtml(tournament.name)}</strong> : tu es exempt (bye), tu marques une victoire (3 points) sans jouer.</p>`;
       fireAndForget(sendMail(player.email, `Ronde ${roundNo} - ${tournament.name}`, layout(`Ronde ${roundNo}`, body, { label: 'Voir le tournoi', href: link })));
     }
   }
@@ -153,7 +155,7 @@ export function notifyFinished(tournament: TournamentRow, standings: { player_id
         `Classement final - ${tournament.name}`,
         layout(
           `${tournament.name} est termine`,
-          `<p>Tu finis <strong>${index + 1}${index === 0 ? 'er' : 'e'}</strong> avec ${standing.points} point(s).</p><table style="border-collapse:collapse">${table}</table>`,
+          `<p>Tu finis <strong>${index + 1}${index === 0 ? 'er' : 'e'}</strong> avec ${standing.points} point(s) (victoire 3, nulle 1, defaite 0).</p><table style="border-collapse:collapse">${table}</table>`,
           { label: 'Voir le tournoi', href: siteUrl(`/tournament/${tournament.id}`) }
         )
       )

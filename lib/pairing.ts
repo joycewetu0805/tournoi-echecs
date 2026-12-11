@@ -79,3 +79,20 @@ export function roundRobinPairings(playerIds: string[], round: number): Pairing[
   // les byes en dernier
   return pairings.sort((x, y) => Number(x.black === null) - Number(y.black === null));
 }
+
+/** Nombre de journees d'un championnat (legs = 1 aller simple, 2 aller-retour). */
+export function leagueRoundCount(playerCount: number, legs: number) {
+  return roundRobinRoundCount(playerCount) * Math.max(1, legs);
+}
+
+/**
+ * Journee `round` d'un championnat : la phase aller suit la methode du cercle,
+ * la phase retour rejoue les memes affiches dans le meme ordre, couleurs inversees.
+ */
+export function leaguePairings(playerIds: string[], round: number): Pairing[] {
+  const cycle = roundRobinRoundCount(playerIds.length);
+  const leg = Math.floor((round - 1) / cycle);
+  const pairings = roundRobinPairings(playerIds, ((round - 1) % cycle) + 1);
+  if (leg % 2 === 0) return pairings;
+  return pairings.map((p) => (p.black === null ? p : { white: p.black, black: p.white }));
+}

@@ -7,7 +7,7 @@ import { Table, Th, Td } from '@/components/ui/table';
 import { LocalTime } from '@/components/LocalTime';
 import { ApiButton } from '@/components/actions/ApiButton';
 import { MatchPlay } from '@/components/MatchPlay';
-import { CATEGORY_LABEL, FORMAT_LABEL, PLATFORM_LABEL, STATUS_LABEL, ratingFor, type ChesscomRatings } from '@/components/labels';
+import { CATEGORY_LABEL, PLATFORM_LABEL, STATUS_LABEL, ratingFor, type ChesscomRatings, formatLabel, roundsText, roundWord, capitalize } from '@/components/labels';
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { profileLink, timeControlCategory } from '@/lib/chess';
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const start = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(tournament.start_at));
   const description = [
     STATUS_LABEL[tournament.status],
-    `${FORMAT_LABEL[tournament.format]} · ${formatTimeControl(tournament.time_control)} sur chess.com`,
+    `${formatLabel(tournament)} · ${formatTimeControl(tournament.time_control)} sur chess.com`,
     `${players} joueur${players > 1 ? 's' : ''} inscrit${players > 1 ? 's' : ''}`,
     `début le ${start} UTC`
   ].join(' · ');
@@ -123,8 +123,8 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
             <h1 className="mt-3 text-[34px] font-semibold leading-[1.05] text-steel-100 md:text-5xl">{tournament.name}</h1>
             <ul className="mt-6 flex flex-wrap gap-2">
               <li className={chip}>{PLATFORM_LABEL[tournament.platform]}</li>
-              <li className={chip}>{FORMAT_LABEL[tournament.format]}</li>
-              <li className={chip}>{tournament.rounds} rondes</li>
+              <li className={chip}>{formatLabel(tournament)}</li>
+              <li className={chip}>{roundsText(tournament, participants.length)}</li>
               <li className={chip}>
                 {formatTimeControl(tournament.time_control)} · {CATEGORY_LABEL[category]}
               </li>
@@ -141,7 +141,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
             {tournament.status === 'registration' && <Countdown iso={tournament.start_at} size="lg" />}
             {tournament.status === 'running' && (
               <p className="font-display text-3xl font-semibold text-steel-100">
-                Ronde {tournament.current_round}/{tournament.rounds} en cours
+                {capitalize(roundWord(tournament))} {tournament.current_round}/{tournament.rounds} en cours
               </p>
             )}
             {tournament.status === 'finished' && <p className="font-display text-3xl font-semibold text-steel-100">Tournoi terminé</p>}
@@ -175,7 +175,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
             {rounds.map((round) => (
               <section key={round} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-4">
-                  <h2 className="text-2xl font-semibold md:text-3xl">Ronde {round}</h2>
+                  <h2 className="text-2xl font-semibold md:text-3xl">{capitalize(roundWord(tournament))} {round}</h2>
                   {round === tournament.current_round && tournament.status === 'running' && (
                     <span className="text-[15px] text-accent-400">En cours</span>
                   )}
@@ -314,7 +314,10 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
                     ))}
                   </tbody>
                 </Table>
-                <p className="mt-3 text-[13px] text-steel-500">Victoire 1 pt, nulle ½ pt. Départage au Buchholz.</p>
+                <p className="mt-3 text-[13px] text-steel-500">
+                  Victoire 3 pts, nulle 1 pt, défaite 0. À égalité : le plus de victoires, puis le Buchholz (force des adversaires).
+                  {tournament.format === 'round_robin' ? ' Un exempt a simplement une journée de repos.' : ' Un exempt marque une victoire.'}
+                </p>
               </Card>
             </aside>
           )}
