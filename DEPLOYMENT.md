@@ -74,6 +74,28 @@ Ensuite, branche le domaine sur le serveur web existant :
 
 Sauvegarde automatique chaque nuit : `crontab -e` puis `0 4 * * * cd /opt/tournoi-echecs && ./deploy/backup.sh`.
 
+## 5 bis. Emails de notification (optionnel)
+
+Le site peut envoyer des emails aux joueurs :
+- bienvenue à l'inscription ;
+- à chaque nouvelle ronde, le nom de l'adversaire, son pseudo chess.com et son Elo ;
+- le résultat de chaque partie dès qu'il est enregistré ;
+- le classement final.
+
+Ils sont désactivés tant que `SMTP_HOST` est vide. Pour les activer :
+
+1. Crée un compte gratuit chez un fournisseur d'envoi, par exemple **Brevo** (300 emails par jour). Hostinger Mail ou Resend conviennent aussi.
+2. Chez ce fournisseur, ajoute ton domaine (ex. `exemple.tech`). Il te donne des enregistrements DNS (SPF, DKIM, parfois DMARC) : ajoute-les dans hPanel → Domaines → DNS. Sans eux, les emails finissent en spam.
+3. Sur le VPS, complète `/opt/tournoi-echecs/.env` :
+   ```
+   SMTP_HOST=smtp-relay.brevo.com
+   SMTP_PORT=587
+   SMTP_USER=<identifiant SMTP fourni>
+   SMTP_PASS=<clé SMTP fournie>
+   MAIL_FROM=Tournoi Chess <tournoi@exemple.tech>
+   ```
+4. Relance : `cd /opt/tournoi-echecs && docker compose up -d`.
+
 ## 6. Dépannage
 
 - **certbot échoue** : le DNS ne pointe pas encore vers le VPS (`dig +short ton-domaine.tech`), ou le port 80 est fermé dans le pare-feu hPanel ou `ufw`.

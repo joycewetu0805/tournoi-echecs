@@ -5,6 +5,7 @@ import { handle, rateLimit, readJson } from '@/lib/api';
 import { getDb } from '@/lib/db';
 import { USERNAME_PATTERN, verifyUsername } from '@/lib/chess';
 import { refreshChesscomRatings } from '@/lib/ratings';
+import { notifyWelcome } from '@/lib/mail';
 
 const schema = z.object({
   email: z.string().trim().email('Email invalide.').max(200),
@@ -41,5 +42,6 @@ export const POST = handle(async (request: Request) => {
   db.prepare('update users set chesscom_username = ? where id = ?').run(official, userId);
   await refreshChesscomRatings(userId);
   await startSession(userId);
+  notifyWelcome({ email: input.email, display_name: input.display_name, chesscom_username: official });
   return NextResponse.json({ ok: true });
 });

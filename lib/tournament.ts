@@ -3,6 +3,7 @@ import { HttpError } from './auth';
 import { computeEloDelta } from './elo';
 import { computeStandings } from './standings';
 import { roundRobinPairings, roundRobinRoundCount, swissPairings, type Pairing } from './pairing';
+import { notifyFinished, notifyResult, notifyRound } from './mail';
 import { createLichessGame, findChesscomResult, findLichessResult, normalizeUsername } from './chess';
 
 export type Participant = Pick<
@@ -109,6 +110,11 @@ async function createRound(tournament: TournamentRow, roundNo: number) {
   if (tournament.platform === 'lichess') {
     await createLichessGamesFor(tournament, created);
   }
+  notifyRound(
+    tournament,
+    roundNo,
+    pairings.map((p) => ({ player1_id: p.white, player2_id: p.black }))
+  );
 }
 
 async function createLichessGamesFor(tournament: TournamentRow, matches: { id: string; white: string; black: string }[]) {
@@ -175,6 +181,7 @@ export async function advanceTournament(tournamentId: string, adminId: string) {
   if (tournament.current_round >= tournament.rounds) {
     getDb().prepare("update tournaments set status = 'finished' where id = ?").run(tournamentId);
     logAdminAction(adminId, 'finish_tournament', tournamentId);
+    notifyFinished(tournament, getStandings(tournamentId));
     return { finished: true as const };
   }
 
@@ -248,6 +255,7 @@ export function setMatchResult(matchId: string, result: ResultInput, source: 'ma
       db.prepare('update matches set elo_applied = 1 where id = ?').run(matchId);
     }
   })();
+  if (result.kind !== 'reset') notifyResult(matchId);
 }
 
 /** Cherche le resultat d'une partie sur chess.com / Lichess et l'enregistre s'il existe. */
