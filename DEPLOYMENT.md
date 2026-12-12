@@ -70,9 +70,22 @@ Ensuite, branche le domaine sur le serveur web existant :
 | Voir les logs | `docker compose logs -f app` |
 | Logs de synchronisation | `docker compose logs -f cron` |
 | Redémarrer | `docker compose restart` |
-| Sauvegarder la base | `./deploy/backup.sh` (copie dans `backups/`, garde les 14 dernières) |
+| Sauvegarder la base | `sudo bash deploy/backup.sh` (copie vérifiée et compressée dans `backups/`, garde les 30 dernières) |
 
-Sauvegarde automatique chaque nuit : `crontab -e` puis `0 4 * * * cd /opt/tournoi-echecs && ./deploy/backup.sh`.
+Sauvegarde automatique chaque nuit, vers 3 h 30 (heure du serveur) :
+
+```bash
+cd /opt/tournoi-echecs && sudo bash deploy/backup.sh --install
+```
+
+- État et liste des sauvegardes : `sudo bash deploy/backup.sh --status`. Désactiver : `--uninstall`.
+- Restaurer :
+  ```bash
+  cd /opt/tournoi-echecs && docker compose stop app
+  gunzip -c backups/tournoi-AAAAMMJJ-HHMMSS.db.gz > data/tournoi.db && rm -f data/tournoi.db-wal data/tournoi.db-shm
+  docker compose start app
+  ```
+- Les sauvegardes restent sur le VPS. Pour te protéger aussi d'une perte du serveur, récupère-en une copie de temps en temps (`scp root@IP:/opt/tournoi-echecs/backups/*.gz .`).
 
 ## 5 bis. Emails de notification (optionnel)
 
