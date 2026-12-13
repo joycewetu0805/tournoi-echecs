@@ -269,6 +269,32 @@ export function finalRanking(tournamentId: string) {
   return [...standings].sort((x, y) => (reached.get(y.player_id) ?? 0) - (reached.get(x.player_id) ?? 0));
 }
 
+const ELIMINATED_AT: Record<string, string> = {
+  Finale: 'Finaliste',
+  'Demi-finales': 'Demi-finale',
+  'Quarts de finale': 'Quart de finale'
+};
+
+/**
+ * Classement d'un tournoi pour la page Classement : ordre final (playoffs compris) et, en mode
+ * playoffs, le parcours de chacun (Champion, Finaliste, Demi-finale, Quart de finale, En lice, Non qualifié).
+ */
+export function tournamentRanking(tournamentId: string) {
+  const ranking = finalRanking(tournamentId);
+  const bracket = getPlayoffBracket(tournamentId);
+  const path = new Map<string, string>();
+  for (const round of bracket) {
+    for (const tie of round.ties) {
+      for (const player of [tie.a, tie.b]) {
+        if (tie.outcome.state !== 'decided') path.set(player, 'En lice');
+        else if (tie.outcome.winner === player) path.set(player, round.ties.length === 1 ? 'Champion' : 'En lice');
+        else path.set(player, ELIMINATED_AT[round.label] ?? round.label);
+      }
+    }
+  }
+  return ranking.map((row) => ({ ...row, path: bracket.length ? path.get(row.player_id) ?? 'Non qualifié' : null }));
+}
+
 async function createLichessGamesFor(tournament: TournamentRow, matches: { id: string; white: string; black: string }[]) {
   const db = getDb();
   const users = new Map(getParticipants(tournament.id).map((p) => [p.id, p]));
