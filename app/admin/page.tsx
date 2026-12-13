@@ -9,7 +9,7 @@ import { PLATFORM_LABEL, STATUS_LABEL, resultLabel, formatLabel, roundsText, rou
 import { getCurrentUser } from '@/lib/auth';
 import { getMatches, getParticipants, getPlayoffBracket, listTournaments } from '@/lib/tournament';
 import { legLabel } from '@/lib/playoffs';
-import type { TournamentRow } from '@/lib/db';
+import { getDb, type TournamentRow } from '@/lib/db';
 import { CreateTournamentForm } from './CreateTournamentForm';
 import { ResultSelect } from './ResultSelect';
 import { formatTimeControl } from '@/lib/timeControls';
@@ -51,6 +51,13 @@ export default async function AdminPage() {
   }
 
   const tournaments = listTournaments();
+  // admins d'abord, puis par nom
+  const members = getDb()
+    .prepare(
+      `select id, display_name, email, chesscom_username, country, role from users
+       order by case role when 'admin' then 0 else 1 end, display_name collate nocase limit 500`
+    )
+    .all() as { id: string; display_name: string; email: string; chesscom_username: string | null; country: string | null; role: 'admin' | 'user' }[];
 
   return (
     <main className="bg-chess">
@@ -179,6 +186,54 @@ export default async function AdminPage() {
             </Card>
           );
         })}
+
+        <Card className="p-5 md:p-8">
+          <h2 className="text-lg font-semibold">Membres</h2>
+          <p className="mt-1 text-sm text-steel-500">
+            Un admin peut créer et lancer les tournois, saisir les résultats et nommer d&apos;autres admins. Le changement est immédiat.
+          </p>
+          <ul className="mt-5 grid gap-3">
+            {members.map((m) => (
+              <li
+                key={m.id}
+                className="flex flex-col gap-3 border-b border-gold/15 pb-3 text-sm last:border-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-steel-100">{m.display_name}</span>
+                    {m.role === 'admin' && <Badge className="text-accent-400">Admin</Badge>}
+                    {m.id === user.id && <span className="text-[13px] text-steel-500">(toi)</span>}
+                  </div>
+                  <div className="truncate text-[13px] text-steel-500">
+                    {m.email}
+                    {m.chesscom_username ? ` · ${m.chesscom_username}` : ''}
+                    {m.country ? ` · ${m.country}` : ''}
+                  </div>
+                </div>
+                {m.id !== user.id &&
+                  (m.role === 'admin' ? (
+                    <ApiButton
+                      url={`/api/admin/users/${m.id}`}
+                      body={{ role: 'user' }}
+                      label="Retirer admin"
+                      pendingLabel="..."
+                      variant="ghost"
+                      confirm={`Retirer les droits d'admin à ${m.display_name} ?`}
+                    />
+                  ) : (
+                    <ApiButton
+                      url={`/api/admin/users/${m.id}`}
+                      body={{ role: 'admin' }}
+                      label="Nommer admin"
+                      pendingLabel="..."
+                      variant="ghost"
+                      confirm={`Nommer ${m.display_name} admin ? Il pourra gérer les tournois et nommer d'autres admins.`}
+                    />
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </Card>
       </Section>
     </main>
   );
