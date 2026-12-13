@@ -217,7 +217,13 @@ function monthsBetween(sinceMs: number, until = new Date()) {
   return months;
 }
 
-export async function findChesscomResult(params: { player1: string; player2: string; sinceMs: number }): Promise<GameOutcome | null> {
+export async function findChesscomResult(params: {
+  player1: string;
+  player2: string;
+  sinceMs: number;
+  /** parties deja attribuees a un autre match (aller / retour / belle) */
+  excludeIds?: Set<string>;
+}): Promise<GameOutcome | null> {
   const user = encodeURIComponent(normalizeUsername(params.player1));
   for (const { year, month } of monthsBetween(params.sinceMs)) {
     const res = await fetchJson(`https://api.chess.com/pub/player/${user}/games/${year}/${month}`);
@@ -226,7 +232,7 @@ export async function findChesscomResult(params: { player1: string; player2: str
     const games = [...(data.games ?? [])].sort((x, y) => x.end_time - y.end_time);
     for (const game of games) {
       const outcome = chesscomOutcome(game, params.player1, params.player2, params.sinceMs);
-      if (outcome) return outcome;
+      if (outcome && !params.excludeIds?.has(outcome.externalId)) return outcome;
     }
   }
   return null;

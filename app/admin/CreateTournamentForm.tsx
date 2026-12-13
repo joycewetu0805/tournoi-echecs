@@ -7,12 +7,14 @@ import { DEFAULT_TIME_CONTROL, TIME_CONTROL_GROUPS } from '@/lib/timeControls';
 
 const inputClass = 'input';
 
+/**
+ * Un seul format, simple : phase de classement en suisse aller-retour, puis playoffs
+ * (quarts / demies / finale) avec les mieux classés. Toujours sur chess.com.
+ */
 export function CreateTournamentForm() {
   const router = useRouter();
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
-  // « league2 » = championnat aller-retour (format round_robin, 2 phases)
-  const [format, setFormat] = useState<'swiss' | 'league' | 'league2'>('league2');
   const [timeControl, setTimeControl] = useState<string>(DEFAULT_TIME_CONTROL);
   const custom = timeControl === 'custom';
 
@@ -33,10 +35,10 @@ export function CreateTournamentForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: form.get('name'),
-          platform: form.get('platform'),
-          format: format === 'swiss' ? 'swiss' : 'round_robin',
-          legs: format === 'league2' ? 2 : 1,
-          rounds: Number(form.get('rounds') ?? 5),
+          platform: 'chesscom',
+          format: 'swiss',
+          playoffs: true,
+          rounds: Number(form.get('rounds') ?? 3),
           time_control: custom ? form.get('time_control_custom') : timeControl,
           // date-heure locale du navigateur -> ISO UTC
           start_at: new Date(local).toISOString()
@@ -60,39 +62,32 @@ export function CreateTournamentForm() {
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
+      <div className="rounded-xl border border-gold/25 bg-base-900/50 p-4 text-[13px] leading-relaxed text-steel-300 md:col-span-2">
+        <p className="font-semibold text-accent-400">Comment se déroule le tournoi</p>
+        <ol className="mt-2 list-inside list-decimal space-y-1">
+          <li>Inscriptions jusqu&apos;au lancement, puis plus aucune entrée.</li>
+          <li>
+            <strong>Phase de classement</strong> : à chaque ronde, chacun affronte un adversaire de son niveau en aller-retour
+            (2 parties). Victoire 3 pts, nulle 1, défaite 0.
+          </li>
+          <li>
+            <strong>Playoffs</strong> : les 8 meilleurs (4 s&apos;il y a moins de 8 joueurs) jouent quarts, demies et finale, niveau par
+            niveau : 1er contre 2e, 3e contre 4e…
+          </li>
+        </ol>
+      </div>
       <label className="grid min-w-0 gap-1.5 text-sm text-steel-300 md:col-span-2">
         Nom
         <input name="name" required minLength={3} maxLength={60} className={inputClass} placeholder="Open international des amis" />
       </label>
       <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
-        Plateforme
-        <select name="platform" className={inputClass} defaultValue="chesscom">
-          <option value="chesscom">chess.com (les joueurs se défient eux-mêmes)</option>
-          <option value="lichess">Lichess (parties créées automatiquement)</option>
-        </select>
-      </label>
-      <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
-        Format
-        <select className={inputClass} value={format} onChange={(event) => setFormat(event.target.value as 'swiss' | 'league' | 'league2')}>
-          <option value="league2">Championnat aller-retour</option>
-          <option value="league">Championnat (aller simple)</option>
-          <option value="swiss">Système suisse</option>
-        </select>
+        Rondes de la phase de classement
+        <input name="rounds" type="number" min={1} max={15} defaultValue={3} className={inputClass} />
         <span className="text-xs text-steel-500">
-          {format === 'league2'
-            ? 'Chacun affronte chaque adversaire 2 fois (aller puis retour, couleurs inversées). 4 joueurs → 6 journées.'
-            : format === 'league'
-              ? 'Chacun affronte chaque adversaire 1 fois. 4 joueurs → 3 journées.'
-              : 'Les joueurs à égalité de points s’affrontent, sans revanche. Tu choisis le nombre de rondes.'}
+          Chaque ronde = 2 parties par joueur. Avec un nombre impair d&apos;inscrits, tout le monde se rencontre (chacun a 1 ronde de
+          repos) pour que tous jouent le même nombre de parties.
         </span>
       </label>
-      {format === 'swiss' && (
-        <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
-          Nombre de rondes
-          <input name="rounds" type="number" min={1} max={15} defaultValue={5} className={inputClass} />
-          <span className="text-xs text-steel-500">Conseil : 4 à 8 joueurs → 3 ou 4 rondes, 9 à 16 joueurs → 4 ou 5 rondes.</span>
-        </label>
-      )}
       <label className="grid min-w-0 gap-1.5 text-sm text-steel-300">
         Cadence chess.com
         <select className={inputClass} value={timeControl} onChange={(event) => setTimeControl(event.target.value)}>

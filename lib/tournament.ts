@@ -3,6 +3,7 @@ import { HttpError } from './auth';
 import { computeEloDelta } from './elo';
 import { computeStandings } from './standings';
 import { leaguePairings, leagueRoundCount, roundRobinRoundCount, swissPairings, type Pairing } from './pairing';
+import { groupRoundCount, pairNeighbours, qualifierCount, resolveTie, stageLabel, usesFullSchedule, type TieOutcome } from './playoffs';
 import { notifyFinished, notifyResult, notifyRound } from './mail';
 import { createLichessGame, findChesscomResult, findLichessResult, normalizeUsername } from './chess';
 
@@ -43,18 +44,59 @@ export function getParticipants(tournamentId: string) {
 
 export function getMatches(tournamentId: string) {
   return getDb()
-    .prepare('select * from matches where tournament_id = ? order by round_no, board')
+    .prepare('select * from matches where tournament_id = ? order by round_no, board, leg')
     .all(tournamentId) as MatchRow[];
 }
 
+/** Classement de la phase de classement (les playoffs n'y comptent pas). */
 export function getStandings(tournamentId: string) {
   const participants = getParticipants(tournamentId);
   const tournament = getTournament(tournamentId);
   return computeStandings(
     participants.map((p) => p.id),
-    getMatches(tournamentId),
-    { byeCountsAsWin: tournament?.format !== 'round_robin' }
+    getMatches(tournamentId).filter((m) => m.stage !== 'playoffs'),
+    // championnat et suisse+playoffs : l'exempt a une ronde de repos (0 point), pour que tout le monde
+    // soit compte sur le meme nombre de parties
+    { byeCountsAsWin: tournament?.format !== 'round_robin' && !tournament?.playoffs }
   );
+}
+
+/** Rang de chaque joueur (1 = premier) a l'issue de la phase de classement. */
+function seedRanks(tournamentId: string) {
+  return new Map(getStandings(tournamentId).map((s, index) => [s.player_id, index + 1]));
+}
+
+export type PlayoffTie = {
+  board: number;
+  /** a = le mieux classe (tete de serie), b = l'autre */
+  a: string;
+  b: string;
+  seedA: number;
+  seedB: number;
+  games: MatchRow[];
+  outcome: TieOutcome;
+};
+
+export type PlayoffRound = { round: number; label: string; ties: PlayoffTie[] };
+
+/** Tableau des playoffs, tour par tour. */
+export function getPlayoffBracket(tournamentId: string): PlayoffRound[] {
+  const matches = getMatches(tournamentId).filter((m) => m.stage === 'playoffs');
+  if (!matches.length) return [];
+  const seeds = seedRanks(tournamentId);
+  const seedOf = (id: string) => seeds.get(id) ?? 99;
+  const rounds = [...new Set(matches.map((m) => m.round_no))].sort((x, y) => x - y);
+  return rounds.map((round) => {
+    const games = matches.filter((m) => m.round_no === round);
+    const boards = [...new Set(games.map((m) => m.board))].sort((x, y) => x - y);
+    const ties = boards.map((board) => {
+      const tieGames = games.filter((m) => m.board === board);
+      const first = tieGames[0];
+      const [a, b] = [first.player1_id, first.player2_id as string].sort((x, y) => seedOf(x) - seedOf(y));
+      return { board, a, b, seedA: seedOf(a), seedB: seedOf(b), games: tieGames, outcome: resolveTie(a, b, tieGames) };
+    });
+    return { round, label: stageLabel(ties.length), ties };
+  });
 }
 
 export function platformUsername(user: Pick<PublicUser, 'chesscom_username' | 'lichess_username'>, platform: TournamentRow['platform']) {
@@ -65,7 +107,8 @@ export function platformUsername(user: Pick<PublicUser, 'chesscom_username' | 'l
 
 function buildPairings(tournament: TournamentRow, roundNo: number): Pairing[] {
   const participants = getParticipants(tournament.id);
-  if (tournament.format === 'round_robin') {
+  const fullSchedule = tournament.playoffs ? usesFullSchedule(participants.length, tournament.rounds) : false;
+  if (tournament.format === 'round_robin' || fullSchedule) {
     // ordre fixe (par date d'inscription) pour que la methode du cercle reste coherente d'une ronde a l'autre
     const ordered = getDb()
       .prepare('select user_id from registrations where tournament_id = ? order by created_at, user_id')
@@ -87,36 +130,143 @@ function buildPairings(tournament: TournamentRow, roundNo: number): Pairing[] {
   );
 }
 
-async function createRound(tournament: TournamentRow, roundNo: number) {
+type GameToCreate = { board: number; leg: number; white: string; black: string | null };
+
+/** Enregistre les parties d'une ronde (ou des belles ajoutees a la ronde en cours). */
+async function insertGames(
+  tournament: TournamentRow,
+  roundNo: number,
+  stage: 'groups' | 'playoffs',
+  games: GameToCreate[],
+  extra: { phase?: 'groups' | 'playoffs' } = {}
+) {
   const db = getDb();
-  const pairings = buildPairings(tournament, roundNo);
   const insert = db.prepare(
-    `insert into matches (id, tournament_id, round_no, board, player1_id, player2_id, status, winner_id, result_source)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `insert into matches (id, tournament_id, round_no, board, leg, stage, player1_id, player2_id, status, winner_id, result_source)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   const created: { id: string; white: string; black: string }[] = [];
-
   db.transaction(() => {
-    pairings.forEach((pairing, index) => {
+    for (const game of games) {
       const id = newId();
-      if (pairing.black === null) {
-        insert.run(id, tournament.id, roundNo, index + 1, pairing.white, null, 'completed', pairing.white, 'bye');
+      if (game.black === null) {
+        insert.run(id, tournament.id, roundNo, game.board, game.leg, stage, game.white, null, 'completed', game.white, 'bye');
       } else {
-        insert.run(id, tournament.id, roundNo, index + 1, pairing.white, pairing.black, 'scheduled', null, null);
-        created.push({ id, white: pairing.white, black: pairing.black });
+        insert.run(id, tournament.id, roundNo, game.board, game.leg, stage, game.white, game.black, 'scheduled', null, null);
+        created.push({ id, white: game.white, black: game.black });
       }
-    });
-    db.prepare('update tournaments set current_round = ?, status = ? where id = ?').run(roundNo, 'running', tournament.id);
+    }
+    db.prepare('update tournaments set current_round = ?, status = ?, phase = coalesce(?, phase) where id = ?').run(
+      roundNo,
+      'running',
+      extra.phase ?? null,
+      tournament.id
+    );
   })();
+  if (tournament.platform === 'lichess') await createLichessGamesFor(tournament, created);
+}
 
-  if (tournament.platform === 'lichess') {
-    await createLichessGamesFor(tournament, created);
-  }
+/** Aller-retour : chaque appariement donne 2 parties, couleurs inversees. */
+function homeAndAway(pairings: Pairing[]): GameToCreate[] {
+  return pairings.flatMap((p, index): GameToCreate[] =>
+    p.black === null
+      ? [{ board: index + 1, leg: 1, white: p.white, black: null }]
+      : [
+          { board: index + 1, leg: 1, white: p.white, black: p.black },
+          { board: index + 1, leg: 2, white: p.black, black: p.white }
+        ]
+  );
+}
+
+async function createRound(tournament: TournamentRow, roundNo: number) {
+  const pairings = buildPairings(tournament, roundNo);
+  const games = tournament.playoffs
+    ? homeAndAway(pairings)
+    : pairings.map((p, index) => ({ board: index + 1, leg: 1, white: p.white, black: p.black }));
+  await insertGames(tournament, roundNo, 'groups', games);
   notifyRound(
     tournament,
     roundNo,
     pairings.map((p) => ({ player1_id: p.white, player2_id: p.black }))
   );
+}
+
+/** Fin de la phase de classement : les meilleurs se qualifient, tableau niveau par niveau (1-2, 3-4…). */
+async function startPlayoffs(tournament: TournamentRow, adminId: string) {
+  const standings = getStandings(tournament.id);
+  const qualified = standings.slice(0, qualifierCount(standings.length)).map((s) => s.player_id);
+  const ties = pairNeighbours(qualified);
+  const roundNo = tournament.current_round + 1;
+  await insertGames(tournament, roundNo, 'playoffs', homeAndAway(ties.map(([a, b]) => ({ white: a, black: b }))), {
+    phase: 'playoffs'
+  });
+  notifyRound(tournament, roundNo, ties.map(([a, b]) => ({ player1_id: a, player2_id: b })), { stage: stageLabel(ties.length) });
+  logAdminAction(adminId, 'start_playoffs', tournament.id, { qualified });
+  return { playoffs: true as const, round: roundNo, stage: stageLabel(ties.length) };
+}
+
+async function advancePlayoffs(tournament: TournamentRow, adminId: string) {
+  const bracket = getPlayoffBracket(tournament.id);
+  const current = bracket.find((r) => r.round === tournament.current_round);
+  if (!current) throw new HttpError(400, 'Tour de playoffs introuvable.');
+
+  // Egalite apres l'aller-retour : on ajoute une belle (les blancs au moins bien classe).
+  const deciders = current.ties.filter((t) => t.outcome.state === 'needs_decider');
+  if (deciders.length) {
+    await insertGames(
+      tournament,
+      current.round,
+      'playoffs',
+      deciders.map((t) => ({ board: t.board, leg: 3, white: t.b, black: t.a }))
+    );
+    notifyRound(tournament, current.round, deciders.map((t) => ({ player1_id: t.b, player2_id: t.a })), {
+      stage: `${current.label} (belle)`,
+      single: true
+    });
+    logAdminAction(adminId, 'playoff_deciders', tournament.id, { round: current.round, count: deciders.length });
+    return { deciders: deciders.length };
+  }
+
+  const winners = current.ties.map((t) => (t.outcome.state === 'decided' ? t.outcome.winner : null));
+  if (winners.some((w) => !w)) throw new HttpError(400, 'Toutes les confrontations ne sont pas terminées.');
+
+  if (winners.length === 1) {
+    getDb().prepare("update tournaments set status = 'finished' where id = ?").run(tournament.id);
+    logAdminAction(adminId, 'finish_tournament', tournament.id, { champion: winners[0] });
+    notifyFinished(tournament, finalRanking(tournament.id));
+    return { finished: true as const, champion: winners[0] };
+  }
+
+  const seeds = seedRanks(tournament.id);
+  const ties = pairNeighbours(winners as string[]).map(([x, y]) =>
+    (seeds.get(x) ?? 99) <= (seeds.get(y) ?? 99) ? ([x, y] as const) : ([y, x] as const)
+  );
+  const roundNo = tournament.current_round + 1;
+  await insertGames(tournament, roundNo, 'playoffs', homeAndAway(ties.map(([a, b]) => ({ white: a, black: b }))));
+  notifyRound(tournament, roundNo, ties.map(([a, b]) => ({ player1_id: a, player2_id: b })), { stage: stageLabel(ties.length) });
+  logAdminAction(adminId, 'next_playoff_round', tournament.id, { round: roundNo });
+  return { finished: false as const, round: roundNo, stage: stageLabel(ties.length) };
+}
+
+/**
+ * Classement final : en playoffs, le champion puis le finaliste, puis les eliminés par tour
+ * (les plus loin d'abord), puis les non-qualifies ; a chaque niveau, l'ordre de la phase de classement.
+ */
+export function finalRanking(tournamentId: string) {
+  const standings = getStandings(tournamentId);
+  const bracket = getPlayoffBracket(tournamentId);
+  if (!bracket.length) return standings;
+  const reached = new Map<string, number>();
+  bracket.forEach((round, depth) => {
+    for (const tie of round.ties) {
+      reached.set(tie.a, depth + 1);
+      reached.set(tie.b, depth + 1);
+      if (tie.outcome.state === 'decided' && depth === bracket.length - 1 && round.ties.length === 1) {
+        reached.set(tie.outcome.winner, depth + 2); // champion
+      }
+    }
+  });
+  return [...standings].sort((x, y) => (reached.get(y.player_id) ?? 0) - (reached.get(x.player_id) ?? 0));
 }
 
 async function createLichessGamesFor(tournament: TournamentRow, matches: { id: string; white: string; black: string }[]) {
@@ -159,7 +309,11 @@ export async function startTournament(tournamentId: string, adminId: string) {
     throw new HttpError(400, `Pseudo manquant pour : ${missing.map((p) => p.display_name).join(', ')}`);
   }
 
-  if (tournament.format === 'round_robin') {
+  if (tournament.playoffs) {
+    // meme nombre de parties pour tous (voir groupRoundCount)
+    tournament.rounds = groupRoundCount(participants.length, tournament.rounds);
+    getDb().prepare('update tournaments set rounds = ? where id = ?').run(tournament.rounds, tournamentId);
+  } else if (tournament.format === 'round_robin') {
     tournament.rounds = leagueRoundCount(participants.length, tournament.legs);
     getDb().prepare('update tournaments set rounds = ? where id = ?').run(tournament.rounds, tournamentId);
   } else {
@@ -179,6 +333,11 @@ export async function advanceTournament(tournamentId: string, adminId: string) {
     .prepare("select count(*) as n from matches where tournament_id = ? and round_no = ? and status = 'scheduled'")
     .get(tournamentId, tournament.current_round) as { n: number };
   if (pending.n > 0) throw new HttpError(400, `${pending.n} partie(s) de la ronde ${tournament.current_round} sans résultat.`);
+
+  if (tournament.playoffs) {
+    if (tournament.phase === 'playoffs') return advancePlayoffs(tournament, adminId);
+    if (tournament.current_round >= tournament.rounds) return startPlayoffs(tournament, adminId);
+  }
 
   if (tournament.current_round >= tournament.rounds) {
     getDb().prepare("update tournaments set status = 'finished' where id = ?").run(tournamentId);
@@ -277,10 +436,23 @@ export async function syncMatch(matchId: string) {
 
   // on ne prend que les parties jouees apres la creation du match (moins 5 min de marge)
   const sinceMs = new Date(match.created_at).getTime() - 5 * 60 * 1000;
+  // aller, retour et belle opposent les memes joueurs : une partie chess.com ne compte qu'une fois
+  const used = new Set(
+    (
+      db
+        .prepare(
+          `select external_game_id from matches where tournament_id = ? and id != ? and external_game_id is not null
+           and ((player1_id = ? and player2_id = ?) or (player1_id = ? and player2_id = ?))`
+        )
+        .all(match.tournament_id, match.id, match.player1_id, match.player2_id, match.player2_id, match.player1_id) as {
+        external_game_id: string;
+      }[]
+    ).map((r) => r.external_game_id)
+  );
   const outcome =
     tournament.platform === 'lichess'
       ? await findLichessResult({ gameId: match.external_game_id, player1: u1, player2: u2, sinceMs })
-      : await findChesscomResult({ player1: u1, player2: u2, sinceMs });
+      : await findChesscomResult({ player1: u1, player2: u2, sinceMs, excludeIds: used });
   if (!outcome) return { updated: false };
 
   const winnerId =
@@ -296,7 +468,8 @@ export async function syncRunningTournaments() {
   const pending = getDb()
     .prepare(
       `select m.id from matches m join tournaments t on t.id = m.tournament_id
-       where t.status = 'running' and m.status = 'scheduled' and m.player2_id is not null`
+       where t.status = 'running' and m.status = 'scheduled' and m.player2_id is not null
+       order by m.round_no, m.board, m.leg`
     )
     .all() as { id: string }[];
   let updated = 0;

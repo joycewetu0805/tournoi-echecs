@@ -1,5 +1,6 @@
 import type { MatchRow, TournamentRow } from '@/lib/db';
 import { leagueRoundCount } from '@/lib/pairing';
+import { groupRoundCount } from '@/lib/playoffs';
 
 export const PLATFORM_LABEL: Record<TournamentRow['platform'], string> = {
   chesscom: 'chess.com',
@@ -12,7 +13,8 @@ export const FORMAT_LABEL: Record<TournamentRow['format'], string> = {
 };
 
 /** « Système suisse », « Championnat » ou « Championnat aller-retour ». */
-export function formatLabel(t: Pick<TournamentRow, 'format' | 'legs'>) {
+export function formatLabel(t: Pick<TournamentRow, 'format' | 'legs' | 'playoffs'>) {
+  if (t.playoffs) return 'Suisse aller-retour + playoffs';
   if (t.format === 'round_robin') return t.legs >= 2 ? 'Championnat aller-retour' : 'Championnat';
   return FORMAT_LABEL[t.format];
 }
@@ -72,7 +74,11 @@ export function timeAgo(iso: string | null) {
  * « 5 rondes » / « 6 journées ». Avant le départ d'un championnat, le nombre de journées
  * dépend des inscrits : on l'estime avec le nombre actuel.
  */
-export function roundsText(t: Pick<TournamentRow, 'format' | 'legs' | 'rounds' | 'status'>, playerCount: number) {
+export function roundsText(t: Pick<TournamentRow, 'format' | 'legs' | 'rounds' | 'status' | 'playoffs'>, playerCount: number) {
+  if (t.playoffs) {
+    const count = t.status === 'registration' && playerCount >= 2 ? groupRoundCount(playerCount, t.rounds) : t.rounds;
+    return `${count} ronde${count > 1 ? 's' : ''} aller-retour + playoffs`;
+  }
   const count = t.format === 'round_robin' && t.status === 'registration' ? (playerCount >= 2 ? leagueRoundCount(playerCount, t.legs) : 0) : t.rounds;
   if (!count) return t.legs >= 2 ? 'matchs aller et retour' : 'chacun contre chacun';
   return `${count} ${roundWord(t, count > 1)}`;

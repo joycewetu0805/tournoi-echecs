@@ -87,7 +87,18 @@ export function notifyWelcome(user: { email: string; display_name: string; chess
   );
 }
 
-export function notifyRound(tournament: TournamentRow, roundNo: number, matches: Pick<MatchRow, 'player1_id' | 'player2_id'>[]) {
+/**
+ * `stage` : nom du tour quand ce n'est pas une ronde classique (« Quarts de finale », « Belle »…).
+ * En mode playoffs, chaque appariement se joue en aller-retour (sauf la belle : une seule partie).
+ */
+export function notifyRound(
+  tournament: TournamentRow,
+  roundNo: number,
+  matches: Pick<MatchRow, 'player1_id' | 'player2_id'>[],
+  options: { stage?: string; single?: boolean } = {}
+) {
+  const title = options.stage ?? `Ronde ${roundNo}`;
+  const homeAway = Boolean(tournament.playoffs) && !options.single;
   const ids = [...new Set(matches.flatMap((m) => [m.player1_id, m.player2_id]).filter(Boolean) as string[])];
   const players = playersById(ids);
   const link = siteUrl(`/tournament/${tournament.id}`);
@@ -102,12 +113,18 @@ export function notifyRound(tournament: TournamentRow, roundNo: number, matches:
       const player = players.get(me);
       if (!player) continue;
       const body = opponentId
-        ? `<p>Ronde ${roundNo} de <strong>${escapeHtml(tournament.name)}</strong> : tu joues ${color} contre ${describe(players.get(opponentId))}.</p>
+        ? `<p>${escapeHtml(title)} de <strong>${escapeHtml(tournament.name)}</strong> : ${
+            homeAway
+              ? `tu affrontes ${describe(players.get(opponentId))} en aller-retour : 2 parties, ${
+                  color === 'les blancs' ? 'les blancs a l\'aller, les noirs au retour' : 'les noirs a l\'aller, les blancs au retour'
+                }.`
+              : `tu joues ${color} contre ${describe(players.get(opponentId))}.`
+          }</p>
            <p>Defie ton adversaire sur chess.com en cadence <strong>${escapeHtml(tournament.time_control)}</strong>. Le resultat sera recupere automatiquement a la fin de la partie.</p>`
-        : tournament.format === 'round_robin'
-          ? `<p>Journee ${roundNo} de <strong>${escapeHtml(tournament.name)}</strong> : journee de repos pour toi, tu ne joues pas.</p>`
+        : tournament.format === 'round_robin' || tournament.playoffs
+          ? `<p>${tournament.playoffs ? `Ronde ${roundNo}` : `Journee ${roundNo}`} de <strong>${escapeHtml(tournament.name)}</strong> : ronde de repos pour toi, tu ne joues pas.</p>`
           : `<p>Ronde ${roundNo} de <strong>${escapeHtml(tournament.name)}</strong> : tu es exempt (bye), tu marques une victoire (3 points) sans jouer.</p>`;
-      fireAndForget(sendMail(player.email, `Ronde ${roundNo} - ${tournament.name}`, layout(`Ronde ${roundNo}`, body, { label: 'Voir le tournoi', href: link })));
+      fireAndForget(sendMail(player.email, `${title} - ${tournament.name}`, layout(title, body, { label: 'Voir le tournoi', href: link })));
     }
   }
 }

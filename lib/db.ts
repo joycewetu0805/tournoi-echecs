@@ -38,6 +38,8 @@ create table if not exists tournaments (
   format text not null check (format in ('swiss', 'round_robin')),
   rounds integer not null,
   legs integer not null default 1,
+  playoffs integer not null default 0,
+  phase text not null default 'groups',
   time_control text not null,
   start_at text not null,
   status text not null default 'registration' check (status in ('registration', 'running', 'finished')),
@@ -58,6 +60,8 @@ create table if not exists matches (
   tournament_id text not null references tournaments(id) on delete cascade,
   round_no integer not null,
   board integer not null,
+  leg integer not null default 1,
+  stage text not null default 'groups',
   player1_id text not null references users(id),
   player2_id text references users(id),
   status text not null default 'scheduled' check (status in ('scheduled', 'completed', 'draw', 'forfeit')),
@@ -131,6 +135,13 @@ function migrate(db: Database.Database) {
   // Championnat aller-retour : nombre de phases (1 = aller simple, 2 = aller-retour).
   const tournamentColumns = new Set((db.prepare('pragma table_info(tournaments)').all() as { name: string }[]).map((c) => c.name));
   if (!tournamentColumns.has('legs')) db.exec('alter table tournaments add column legs integer not null default 1');
+  // Suisse aller-retour + playoffs : phase 'groups' (classement) puis 'playoffs'.
+  if (!tournamentColumns.has('playoffs')) db.exec('alter table tournaments add column playoffs integer not null default 0');
+  if (!tournamentColumns.has('phase')) db.exec("alter table tournaments add column phase text not null default 'groups'");
+  const matchColumns = new Set((db.prepare('pragma table_info(matches)').all() as { name: string }[]).map((c) => c.name));
+  // leg : 1 aller, 2 retour, 3 belle. stage : 'groups' ou 'playoffs' (board = numero de la confrontation).
+  if (!matchColumns.has('leg')) db.exec('alter table matches add column leg integer not null default 1');
+  if (!matchColumns.has('stage')) db.exec("alter table matches add column stage text not null default 'groups'");
 }
 
 export function newId() {
@@ -171,6 +182,9 @@ export type TournamentRow = {
   format: 'swiss' | 'round_robin';
   rounds: number;
   legs: number;
+  /** 1 = suisse aller-retour + playoffs */
+  playoffs: number;
+  phase: 'groups' | 'playoffs';
   time_control: string;
   start_at: string;
   status: 'registration' | 'running' | 'finished';
@@ -186,6 +200,8 @@ export type MatchRow = {
   tournament_id: string;
   round_no: number;
   board: number;
+  leg: number;
+  stage: 'groups' | 'playoffs';
   player1_id: string;
   player2_id: string | null;
   status: MatchStatus;

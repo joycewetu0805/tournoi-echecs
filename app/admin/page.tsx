@@ -7,12 +7,33 @@ import { LocalTime } from '@/components/LocalTime';
 import { ApiButton } from '@/components/actions/ApiButton';
 import { PLATFORM_LABEL, STATUS_LABEL, resultLabel, formatLabel, roundsText, roundWord, capitalize } from '@/components/labels';
 import { getCurrentUser } from '@/lib/auth';
-import { getMatches, getParticipants, listTournaments } from '@/lib/tournament';
+import { getMatches, getParticipants, getPlayoffBracket, listTournaments } from '@/lib/tournament';
+import { legLabel } from '@/lib/playoffs';
+import type { TournamentRow } from '@/lib/db';
 import { CreateTournamentForm } from './CreateTournamentForm';
 import { ResultSelect } from './ResultSelect';
 import { formatTimeControl } from '@/lib/timeControls';
 
 export const dynamic = 'force-dynamic';
+
+/** Libellé et confirmation du bouton « étape suivante » selon l'état du tournoi. */
+function nextStep(t: TournamentRow) {
+  if (t.playoffs && t.phase === 'playoffs') {
+    const current = getPlayoffBracket(t.id).find((r) => r.round === t.current_round);
+    const ties = current?.ties ?? [];
+    if (ties.some((tie) => tie.outcome.state === 'needs_decider'))
+      return { label: 'Créer les belles', confirm: 'Égalité dans une confrontation : créer la belle (3e partie) ?', title: current?.label };
+    if (ties.length === 1) return { label: 'Terminer le tournoi', confirm: 'Valider la finale et sacrer le champion ?', title: current?.label };
+    return { label: 'Tour suivant', confirm: `Valider les ${current?.label.toLowerCase() ?? 'playoffs'} et passer au tour suivant ?`, title: current?.label };
+  }
+  const title = `${capitalize(roundWord(t))} ${t.current_round}/${t.rounds}`;
+  if (t.current_round >= t.rounds) {
+    return t.playoffs
+      ? { label: 'Lancer les playoffs', confirm: 'Clore la phase de classement et lancer les playoffs ?', title }
+      : { label: 'Terminer le tournoi', confirm: 'Clôturer le tournoi ?', title };
+  }
+  return { label: `${capitalize(roundWord(t))} suivante`, confirm: `Générer la ${roundWord(t)} ${t.current_round + 1} ?`, title };
+}
 
 export default async function AdminPage() {
   const user = await getCurrentUser();
@@ -50,6 +71,7 @@ export default async function AdminPage() {
           const matches = t.status === 'running' ? getMatches(t.id).filter((m) => m.round_no === t.current_round) : [];
           const names = new Map(getParticipants(t.id).map((p) => [p.id, p.display_name]));
           const pending = matches.filter((m) => m.status === 'scheduled').length;
+          const step = t.status === 'running' ? nextStep(t) : null;
           return (
             <Card key={t.id} className="p-6">
               <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -90,9 +112,9 @@ export default async function AdminPage() {
                       <ApiButton
                         url={`/api/admin/tournaments/${t.id}`}
                         body={{ action: 'next' }}
-                        label={t.current_round >= t.rounds ? 'Terminer le tournoi' : `${capitalize(roundWord(t))} suivante`}
+                        label={step!.label}
                         pendingLabel="..."
-                        confirm={t.current_round >= t.rounds ? 'Clôturer le tournoi ?' : `Générer la ${roundWord(t)} ${t.current_round + 1} ?`}
+                        confirm={step!.confirm}
                       />
                     </>
                   )}
@@ -111,7 +133,7 @@ export default async function AdminPage() {
               {t.status === 'running' && (
                 <div className="mt-6">
                   <p className="eyebrow">
-                    {capitalize(roundWord(t))} {t.current_round}/{t.rounds} · {pending} partie(s) sans résultat
+                    {step!.title} · {pending} partie(s) sans résultat
                   </p>
                   <div className="mt-3 grid gap-3">
                     {matches.map((match) => (
@@ -120,7 +142,10 @@ export default async function AdminPage() {
                         className="flex flex-col gap-2 border-b border-gold/15 pb-3 text-sm md:flex-row md:items-center md:justify-between"
                       >
                         <span>
-                          <span className="text-steel-500">#{match.board} </span>
+                          <span className="text-steel-500">
+                            #{match.board}
+                            {t.playoffs && match.player2_id ? ` ${legLabel(match.leg)}` : ''}{' '}
+                          </span>
                           {names.get(match.player1_id) ?? '?'} <span className="text-steel-700">contre</span> {match.player2_id ? names.get(match.player2_id) ?? '?' : 'exempt'}
                         </span>
                         <span className={match.status === 'scheduled' ? 'text-steel-500' : 'text-accent-400'}>
