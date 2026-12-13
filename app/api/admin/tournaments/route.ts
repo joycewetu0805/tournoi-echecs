@@ -10,6 +10,7 @@ const schema = z.object({
   format: z.enum(['swiss', 'round_robin']),
   rounds: z.coerce.number().int().min(1).max(15).default(5),
   legs: z.coerce.number().int().min(1).max(2).default(1),
+  playoffs: z.boolean().default(false),
   time_control: z.string().trim().regex(/^\d{1,3}\+\d{1,2}$/, 'Cadence au format minutes+incrément, ex. 10+5.'),
   start_at: z.string().datetime({ offset: true, message: 'Date de début invalide.' })
 });
@@ -20,9 +21,9 @@ export const POST = handle(async (request: Request) => {
   const id = newId();
   getDb()
     .prepare(
-      'insert into tournaments (id, name, platform, format, rounds, legs, time_control, start_at, created_by) values (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'insert into tournaments (id, name, platform, format, rounds, legs, playoffs, time_control, start_at, created_by) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     )
-    .run(id, input.name, input.platform, input.format, input.rounds, input.format === 'round_robin' ? input.legs : 1, input.time_control, new Date(input.start_at).toISOString(), admin.id);
+    .run(id, input.name, input.platform, input.format, input.rounds, input.playoffs ? 2 : input.format === 'round_robin' ? input.legs : 1, input.playoffs ? 1 : 0, input.time_control, new Date(input.start_at).toISOString(), admin.id);
   logAdminAction(admin.id, 'create_tournament', id, input);
   return NextResponse.json({ ok: true, id });
 });

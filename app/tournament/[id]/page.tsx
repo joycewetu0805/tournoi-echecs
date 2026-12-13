@@ -11,12 +11,16 @@ import { CATEGORY_LABEL, PLATFORM_LABEL, STATUS_LABEL, ratingFor, type ChesscomR
 import { getCurrentUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { profileLink, timeControlCategory } from '@/lib/chess';
-import { getMatches, getParticipants, getStandings, getTournament, platformUsername } from '@/lib/tournament';
+import { getMatches, getParticipants, getPlayoffBracket, getStandings, getTournament, platformUsername } from '@/lib/tournament';
+import { legLabel, qualifierCount } from '@/lib/playoffs';
 import { formatTimeControl } from '@/lib/timeControls';
 import type { Metadata } from 'next';
 import { OG_IMAGE } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
+
+/** 1.5 -> « 1½ », 0.5 -> « ½ » */
+const halfPoints = (score: number) => (score % 1 ? `${Math.floor(score) || ''}½` : String(score));
 
 // Aperçu du lien quand on partage la page d'un tournoi (WhatsApp, iMessage…).
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -73,6 +77,19 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   const rounds = [...new Set(matches.map((m) => m.round_no))].sort((a, b) => b - a);
   const name = (playerId: string | null) => (playerId ? players.get(playerId)?.display_name ?? 'Joueur retiré' : '—');
 
+  // Suisse aller-retour + playoffs
+  const withPlayoffs = Boolean(tournament.playoffs);
+  const bracket = withPlayoffs ? getPlayoffBracket(id) : [];
+  const stageOfRound = new Map(bracket.map((r) => [r.round, r.label]));
+  const qualified = withPlayoffs ? qualifierCount(standings.length) : 0;
+  const finalTie = bracket.length && bracket[bracket.length - 1].ties.length === 1 ? bracket[bracket.length - 1].ties[0] : null;
+  const champion = tournament.status === 'finished' && finalTie?.outcome.state === 'decided' ? finalTie.outcome.winner : null;
+  const roundTitle = (round: number) => stageOfRound.get(round) ?? `${capitalize(roundWord(tournament))} ${round}`;
+  const runningText =
+    tournament.phase === 'playoffs'
+      ? `${stageOfRound.get(tournament.current_round) ?? 'Playoffs'} en cours`
+      : `${capitalize(roundWord(tournament))} ${tournament.current_round}/${tournament.rounds} en cours`;
+
   const chip = 'rounded-full border border-gold/30 bg-base-900/50 px-3 py-1.5 text-[15px] text-steel-300';
   const showStandings = standings.length > 0 && tournament.status !== 'registration';
   const playerSide = (playerId: string, side: 'white' | 'black') => {
@@ -103,7 +120,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   };
   const bigResult = (match: (typeof matches)[number]) => {
     if (match.status === 'scheduled') return <span className="text-[15px] text-steel-500">À jouer</span>;
-    if (!match.player2_id) return <span className="text-[15px] text-steel-300">Exempt</span>;
+    if (!match.player2_id) return <span className="text-[15px] text-steel-300">{tournament.playoffs ? 'Repos' : 'Exempt'}</span>;
     const draw = match.status === 'draw' || (match.status === 'completed' && !match.winner_id);
     const text = draw ? '½-½' : match.winner_id === match.player1_id ? '1-0' : '0-1';
     return (
@@ -141,10 +158,18 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
             {tournament.status === 'registration' && <Countdown iso={tournament.start_at} size="lg" />}
             {tournament.status === 'running' && (
               <p className="font-display text-3xl font-semibold text-steel-100">
-                {capitalize(roundWord(tournament))} {tournament.current_round}/{tournament.rounds} en cours
+                {runningText}
               </p>
             )}
-            {tournament.status === 'finished' && <p className="font-display text-3xl font-semibold text-steel-100">Tournoi terminé</p>}
+            {tournament.status === 'finished' &&
+              (champion ? (
+                <div className="lg:text-right">
+                  <p className="text-[15px] text-steel-500">Champion</p>
+                  <p className="font-display text-3xl font-semibold text-accent-400">♔ {name(champion)}</p>
+                </div>
+              ) : (
+                <p className="font-display text-3xl font-semibold text-steel-100">Tournoi terminé</p>
+              ))}
 
             {tournament.status === 'registration' &&
               (!user ? (
@@ -172,10 +197,64 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
 
         <div className={`grid gap-10 ${showStandings ? 'lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start' : ''}`}>
           <div className="grid min-w-0 gap-10">
+            {bracket.length > 0 && (
+              <section className="min-w-0">
+                <h2 className="text-2xl font-semibold md:text-3xl">Playoffs</h2>
+                <p className="mt-2 text-[15px] text-steel-500">
+                  Niveau par niveau : 1er contre 2e, 3e contre 4e… Aller-retour ; en cas d&apos;égalité, une belle ; belle nulle, le
+                  mieux classé passe.
+                </p>
+                <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {bracket.map((stage) => (
+                    <Card key={stage.round} className="p-4 md:p-5">
+                      <h3 className="font-sans text-[15px] font-semibold text-accent-400">{stage.label}</h3>
+                      <ul className="mt-3 grid gap-3">
+                        {stage.ties.map((tie) => {
+                          const o = tie.outcome;
+                          const done = o.state === 'decided';
+                          const line = (playerId: string, seed: number, score: number | null) => {
+                            const won = done && o.winner === playerId;
+                            const lost = done && o.winner !== playerId;
+                            return (
+                              <div className="flex items-center justify-between gap-3">
+                                <span className={`min-w-0 truncate ${won ? 'font-semibold text-steel-100' : lost ? 'text-steel-500 line-through decoration-steel-700' : 'text-steel-300'}`}>
+                                  <span className="tabular-nums text-steel-500">{seed}. </span>
+                                  {name(playerId)}
+                                </span>
+                                <span className={`tabular-nums ${won ? 'font-semibold text-accent-400' : 'text-steel-500'}`}>{score === null ? '–' : halfPoints(score)}</span>
+                              </div>
+                            );
+                          };
+                          const scored = o.state === 'pending' ? null : o;
+                          return (
+                            <li key={tie.board} className="rounded-xl border border-gold/15 bg-base-900/40 p-3 text-[15px]">
+                              {line(tie.a, tie.seedA, scored ? scored.scoreA : null)}
+                              {line(tie.b, tie.seedB, scored ? scored.scoreB : null)}
+                              <p className="mt-1 text-[12px] text-steel-500">
+                                {o.state === 'pending'
+                                  ? 'En cours'
+                                  : o.state === 'needs_decider'
+                                    ? 'Égalité : belle à jouer'
+                                    : o.bySeed
+                                      ? `Belle nulle : le mieux classé ${stage.ties.length === 1 ? 'est sacré' : 'passe'}`
+                                      : o.byDecider
+                                        ? (stage.ties.length === 1 ? 'Champion, à la belle' : 'Qualifié à la belle')
+                                        : stage.ties.length === 1 ? 'Champion' : 'Qualifié'}
+                              </p>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </Card>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {rounds.map((round) => (
               <section key={round} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-4">
-                  <h2 className="text-2xl font-semibold md:text-3xl">{capitalize(roundWord(tournament))} {round}</h2>
+                  <h2 className="text-2xl font-semibold md:text-3xl">{roundTitle(round)}</h2>
                   {round === tournament.current_round && tournament.status === 'running' && (
                     <span className="text-[15px] text-accent-400">En cours</span>
                   )}
@@ -195,7 +274,10 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
                           }`}
                         >
                           <div className="flex items-center justify-between gap-3">
-                            <h3 className="font-sans text-[15px] font-medium text-steel-500">Table {match.board}</h3>
+                            <h3 className="font-sans text-[15px] font-medium text-steel-500">
+                              {match.stage === 'playoffs' ? `Match ${match.board}` : `Table ${match.board}`}
+                              {withPlayoffs && match.player2_id ? ` · ${legLabel(match.leg)}` : ''}
+                            </h3>
                             {mine && <span className="text-[13px] text-accent-400">Ta partie</span>}
                           </div>
                           <div className="mt-4 grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-6">
@@ -204,7 +286,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
                             {match.player2_id ? (
                               playerSide(match.player2_id, 'black')
                             ) : (
-                              <p className="text-base text-steel-500 sm:text-right">Personne (exempt)</p>
+                              <p className="text-base text-steel-500 sm:text-right">{withPlayoffs ? 'Ronde de repos' : 'Personne (exempt)'}</p>
                             )}
                           </div>
                           {match.game_url && match.status !== 'scheduled' && (
@@ -281,7 +363,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
 
           {showStandings && (
             <aside className="min-w-0 lg:sticky lg:top-24">
-              <h2 className="text-2xl font-semibold md:text-3xl">Classement</h2>
+              <h2 className="text-2xl font-semibold md:text-3xl">{withPlayoffs ? 'Phase de classement' : 'Classement'}</h2>
               <Card className="mt-5 p-4 md:p-5">
                 <Table>
                   <thead>
@@ -294,8 +376,15 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
                   </thead>
                   <tbody>
                     {standings.map((s, index) => (
-                      <tr key={s.player_id} className={`table-row ${s.player_id === user?.id ? 'bg-accent-400/[0.06]' : ''}`}>
-                        <Td className={`w-8 ${index < 3 ? 'font-semibold text-accent-400' : 'text-steel-500'}`}>{index + 1}</Td>
+                      <tr
+                        key={s.player_id}
+                        className={`table-row ${s.player_id === user?.id ? 'bg-accent-400/[0.06]' : ''} ${
+                          withPlayoffs && index === qualified - 1 && index < standings.length - 1 ? 'border-b-2 !border-b-accent-400/60' : ''
+                        }`}
+                      >
+                        <Td className={`w-8 ${(withPlayoffs ? index < qualified : index < 3) ? 'font-semibold text-accent-400' : 'text-steel-500'}`}>
+                          {index + 1}
+                        </Td>
                         <Td className="min-w-0">
                           <div className={s.player_id === user?.id ? 'font-semibold text-accent-400' : 'font-medium'}>{name(s.player_id)}</div>
                           <div className="text-[13px] text-steel-500">
@@ -316,7 +405,11 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
                 </Table>
                 <p className="mt-3 text-[13px] text-steel-500">
                   Victoire 3 pts, nulle 1 pt, défaite 0. À égalité : le plus de victoires, puis le Buchholz (force des adversaires).
-                  {tournament.format === 'round_robin' ? ' Un exempt a simplement une journée de repos.' : ' Un exempt marque une victoire.'}
+                  {withPlayoffs
+                    ? ` Chaque ronde se joue en aller-retour. Les ${qualified} premiers (au-dessus du trait) vont en playoffs.`
+                    : tournament.format === 'round_robin'
+                      ? ' Un exempt a simplement une journée de repos.'
+                      : ' Un exempt marque une victoire.'}
                 </p>
               </Card>
             </aside>
